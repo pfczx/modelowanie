@@ -37,7 +37,6 @@
     <element xsi:type="archimate:ApplicationComponent" name="GitHub Integration" id="id-el-comp-ghint"/>
     <element xsi:type="archimate:ApplicationComponent" name="Execution Tracking" id="id-el-comp-exec"/>
     <element xsi:type="archimate:ApplicationComponent" name="Administration API" id="id-el-comp-adminapi"/>
-    <element xsi:type="archimate:ApplicationInterface" name="Dispatcher Submission API" id="id-el-iface-subapi"/>
     <element xsi:type="archimate:ApplicationInterface" name="Dispatcher Administration API" id="id-el-iface-adminapi"/>
     <element xsi:type="archimate:ApplicationInterface" name="Dispatcher Webhook Endpoint" id="id-el-iface-webhook"/>
     <element xsi:type="archimate:ApplicationInterface" name="UOP Telemetry API" id="id-el-iface-uopapi"/>
@@ -56,7 +55,6 @@
     <element xsi:type="archimate:DataObject" name="Queue Entry" id="id-el-data-queue"/>
     <element xsi:type="archimate:DataObject" name="Machine Configuration" id="id-el-data-machcfg"/>
     <element xsi:type="archimate:DataObject" name="Machine Mapping" id="id-el-data-mapping"/>
-    <element xsi:type="archimate:DataObject" name="Machine Reservation" id="id-el-data-reservation"/>
     <element xsi:type="archimate:DataObject" name="Scheduling Decision" id="id-el-data-decision"/>
     <element xsi:type="archimate:DataObject" name="Telemetry Snapshot" id="id-el-data-telemetry"/>
     <element xsi:type="archimate:DataObject" name="Workflow Correlation" id="id-el-data-correlation"/>
@@ -75,6 +73,7 @@
     <element xsi:type="archimate:DataObject" name="Experiment" id="id-el-data-experiment"/>
     <element xsi:type="archimate:DataObject" name="Experiment Script" id="id-el-data-script"/>
     <element xsi:type="archimate:ApplicationInterface" name="UOP Monitor Dashboards" id="id-2bbd09864b9849f7922d3d8d68f586e1"/>
+    <element xsi:type="archimate:ApplicationInterface" name="Dispatcher Submission API" id="id-el-iface-subapi"/>
   </folder>
   <folder name="Technology &amp; Physical" id="id-folder-technology" type="technology">
     <element xsi:type="archimate:Node" name="Management Host (1 of (1..N Research Machines))" id="id-el-node-mgmt"/>
@@ -192,6 +191,10 @@
     <element xsi:type="archimate:Grouping" name="Researcher Fast Execution" id="id-el-band-10-2"/>
     <element xsi:type="archimate:Grouping" name="Admin Visible State" id="id-el-band-10-3"/>
     <element xsi:type="archimate:Grouping" name="Requirements" id="id-el-band-10-4"/>
+    <element xsi:type="archimate:Grouping" name="Stage 1 - Experiment Submission" id="id-el-grp-v3-1"/>
+    <element xsi:type="archimate:Grouping" name="Stage 2 - Experiment Scheduling" id="id-el-grp-v3-2"/>
+    <element xsi:type="archimate:Grouping" name="Stage 3 - Dispatch and Execution" id="id-el-grp-v3-3"/>
+    <element xsi:type="archimate:Grouping" name="Stage 4 - Execution Tracking" id="id-el-grp-v3-4"/>
   </folder>
   <folder name="Relations" id="id-folder-relations" type="relations">
     <element xsi:type="archimate:AssignmentRelationship" id="id-rel-assign-researcher" source="id-el-actor-researcher" target="id-el-role-submitter"/>
@@ -253,7 +256,6 @@
     <element xsi:type="archimate:AccessRelationship" id="id-rel-access-queue-record" source="id-el-comp-queue" target="id-el-data-record"/>
     <element xsi:type="archimate:AccessRelationship" id="id-rel-access-queue-state" source="id-el-comp-queue" target="id-el-data-state"/>
     <element xsi:type="archimate:AccessRelationship" id="id-rel-access-queue-queue" source="id-el-comp-queue" target="id-el-data-queue"/>
-    <element xsi:type="archimate:AccessRelationship" id="id-rel-access-queue-reservation" source="id-el-comp-queue" target="id-el-data-reservation"/>
     <element xsi:type="archimate:AccessRelationship" id="id-rel-access-sched-decision" source="id-el-comp-sched" target="id-el-data-decision"/>
     <element xsi:type="archimate:AccessRelationship" id="id-rel-access-sched-mapping" source="id-el-comp-sched" target="id-el-data-mapping"/>
     <element xsi:type="archimate:AccessRelationship" id="id-rel-access-sched-machcfg" source="id-el-comp-sched" target="id-el-data-machcfg"/>
@@ -287,7 +289,6 @@
     <element xsi:type="archimate:TriggeringRelationship" id="id-rel-trig-cutover-rollback" source="id-el-wp-cutover" target="id-el-wp-rollback"/>
     <element xsi:type="archimate:RealizationRelationship" id="id-rel-real-del-target" source="id-el-del-target" target="id-el-plat-target"/>
     <element xsi:type="archimate:AssociationRelationship" id="id-rel-assoc-current-target" source="id-el-plat-current" target="id-el-plat-target"/>
-    <element xsi:type="archimate:AccessRelationship" id="id-rel-access-subapi-token" source="id-el-iface-subapi" target="id-el-data-token"/>
     <element xsi:type="archimate:AccessRelationship" id="id-rel-access-webhook-whsecret" source="id-el-iface-webhook" target="id-el-data-whsecret"/>
     <element xsi:type="archimate:AccessRelationship" id="id-rel-access-ghint-ghcred" source="id-el-comp-ghint" target="id-el-data-ghcred"/>
     <element xsi:type="archimate:AccessRelationship" id="id-rel-access-telemetry-uopcred" source="id-el-comp-telemetry" target="id-el-data-uopcred"/>
@@ -299,10 +300,10 @@
     <element xsi:type="archimate:TriggeringRelationship" id="id-rel-trig-queued-cancelled" source="id-el-state-queued" target="id-el-state-cancelled"/>
     <element xsi:type="archimate:RealizationRelationship" id="id-rel-real-statetodata" source="id-el-comp-queue" target="id-el-data-state"/>
     <element xsi:type="archimate:FlowRelationship" id="id-rel-flow-ghrepo-ghactions" source="id-el-app-ghrepo" target="id-el-app-ghactions"/>
-    <element xsi:type="archimate:FlowRelationship" id="id-rel-flow-ghactions-subapi" source="id-el-app-ghactions" target="id-el-iface-subapi"/>
+    <element xsi:type="archimate:FlowRelationship" id="id-rel-flow-ghactions-subapi" source="id-el-app-ghactions" target="id-el-comp-subapi"/>
     <element xsi:type="archimate:FlowRelationship" id="id-rel-flow-ghactions-dispatcher" source="id-el-app-ghactions" target="id-el-comp-subapi"/>
     <element xsi:type="archimate:AssignmentRelationship" id="id-rel-assign-ghhosted-subwf" source="id-el-node-ghhosted" target="id-el-comp-subwf"/>
-    <element xsi:type="archimate:FlowRelationship" id="id-rel-flow-subwf-subapi" source="id-el-comp-subwf" target="id-el-iface-subapi"/>
+    <element xsi:type="archimate:FlowRelationship" id="id-rel-flow-subwf-subapi" source="id-el-comp-subwf" target="id-el-comp-subapi"/>
     <element xsi:type="archimate:FlowRelationship" id="id-rel-flow-ghint-childwf" source="id-el-comp-ghint" target="id-el-comp-childwf"/>
     <element xsi:type="archimate:FlowRelationship" id="id-rel-flow-childwf-runner" source="id-el-comp-childwf" target="id-el-sys-runner"/>
     <element xsi:type="archimate:AccessRelationship" id="id-rel-access-runner-experiment" source="id-el-sys-runner" target="id-el-data-experiment"/>
@@ -342,6 +343,14 @@
     <element xsi:type="archimate:FlowRelationship" id="id-a1ccfaf6131e41c1a20846865f049b64" source="id-el-sys-uopagent" target="id-el-app-uop"/>
     <element xsi:type="archimate:FlowRelationship" id="id-76e81891309a4dea8c2b4be82316d721" source="id-el-actor-researcher" target="id-el-app-ghrepo"/>
     <element xsi:type="archimate:ServingRelationship" id="id-3849cdf3a5cc41bfb0d43fcf4b2f0079" source="id-el-app-ghrepo" target="id-el-actor-researcher"/>
+    <element xsi:type="archimate:FlowRelationship" id="id-rel-flow-researcher-ghrepo" source="id-el-actor-researcher" target="id-el-app-ghrepo"/>
+    <element xsi:type="archimate:TriggeringRelationship" id="id-rel-trig-subapi-queue" source="id-el-comp-subapi" target="id-el-comp-queue"/>
+    <element xsi:type="archimate:AccessRelationship" id="id-rel-access-queue-sqlite" source="id-el-comp-queue" target="id-el-art-sqlite"/>
+    <element xsi:type="archimate:FlowRelationship" id="id-rel-flow-ghint-ghapi2" source="id-el-comp-ghint" target="id-el-app-ghactions"/>
+    <element xsi:type="archimate:FlowRelationship" id="id-rel-flow-ghactions-subapi-if" source="id-el-app-ghactions" target="id-el-iface-subapi"/>
+    <element xsi:type="archimate:FlowRelationship" id="id-rel-flow-subwf-subapi-if" source="id-el-comp-subwf" target="id-el-iface-subapi"/>
+    <element xsi:type="archimate:TriggeringRelationship" id="id-rel-trig-subapi-queue-if" source="id-el-iface-subapi" target="id-el-comp-queue"/>
+    <element xsi:type="archimate:AccessRelationship" id="id-rel-access-subapi-record-if" source="id-el-iface-subapi" target="id-el-data-record"/>
   </folder>
   <folder name="Views" id="id-folder-diagrams" type="diagrams">
     <element xsi:type="archimate:ArchimateDiagramModel" name="View 01 - Business Context and Stakeholders" id="id-view-01" viewpoint="Motivation">
@@ -518,92 +527,86 @@
       </child>
     </element>
     <element xsi:type="archimate:ArchimateDiagramModel" name="View 03 - Experiment Submission and Execution Process" id="id-view-03" viewpoint="Business">
-      <child xsi:type="archimate:DiagramObject" id="id-band-03-1" archimateElement="id-el-band-03-1">
-        <bounds x="20" y="20" width="2420" height="140"/>
+      <child xsi:type="archimate:DiagramObject" id="id-grp-v3-1" archimateElement="id-el-grp-v3-1">
+        <bounds x="24" y="20" width="560" height="616"/>
+        <child xsi:type="archimate:DiagramObject" id="id-d03-s1-5" targetConnections="id-c03-7" archimateElement="id-el-iface-subapi">
+          <bounds x="36" y="468" width="200" height="50"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-9" source="id-d03-s1-5" target="id-d03-s2-2" archimateRelationship="id-rel-trig-subapi-queue-if"/>
+        </child>
+        <child xsi:type="archimate:DiagramObject" id="id-d03-s1-2" targetConnections="id-c03-5" archimateElement="id-el-app-ghrepo">
+          <bounds x="336" y="144" width="200" height="50"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-6" source="id-d03-s1-2" target="id-d03-s1-3" archimateRelationship="id-rel-flow-ghrepo-ghactions"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-x10" source="id-d03-s1-2" target="id-d03-s1-1" archimateRelationship="id-3849cdf3a5cc41bfb0d43fcf4b2f0079"/>
+        </child>
+        <child xsi:type="archimate:DiagramObject" id="id-d03-s1-3" targetConnections="id-c03-6 id-c03-15" archimateElement="id-el-app-ghactions">
+          <bounds x="156" y="264" width="200" height="50"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-7" source="id-d03-s1-3" target="id-d03-s1-5" archimateRelationship="id-rel-flow-ghactions-subapi-if"/>
+        </child>
+        <child xsi:type="archimate:DiagramObject" id="id-d03-s1-1" targetConnections="id-c03-x10" archimateElement="id-el-actor-researcher">
+          <bounds x="12" y="168" width="200" height="50"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-1" source="id-d03-s1-1" target="id-d03-p1" archimateRelationship="id-rel-assign-researcher-procsub"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-5" source="id-d03-s1-1" target="id-d03-s1-2" archimateRelationship="id-rel-flow-researcher-ghrepo"/>
+        </child>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-actor-researcher" targetConnections="id-c03-12" archimateElement="id-el-actor-researcher">
-        <bounds x="590" y="70" width="220" height="50"/>
+      <child xsi:type="archimate:DiagramObject" id="id-d03-p1" targetConnections="id-c03-1" archimateElement="id-el-proc-submission">
+        <bounds x="50" y="70" width="200" height="50"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-c03-2" source="id-d03-p1" target="id-d03-p2" archimateRelationship="id-rel-trig-submission-scheduling"/>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-app-ghrepo" archimateElement="id-el-app-ghrepo">
-        <bounds x="855" y="70" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c03-2" source="id-d03-app-ghrepo" target="id-d03-app-ghactions" archimateRelationship="id-rel-flow-ghrepo-ghactions"/>
+      <child xsi:type="archimate:DiagramObject" id="id-grp-v3-2" archimateElement="id-el-grp-v3-2">
+        <bounds x="630" y="20" width="560" height="616"/>
+        <child xsi:type="archimate:DiagramObject" id="id-d03-s2-2" targetConnections="id-c03-9 id-c03-x1 id-c03-x9" archimateElement="id-el-comp-queue">
+          <bounds x="156" y="468" width="200" height="50"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-12" source="id-d03-s2-2" target="id-d03-s2-5" archimateRelationship="id-rel-access-queue-sqlite"/>
+        </child>
+        <child xsi:type="archimate:DiagramObject" id="id-d03-s2-5" targetConnections="id-c03-12" archimateElement="id-el-art-sqlite">
+          <bounds x="156" y="552" width="200" height="50"/>
+        </child>
+        <child xsi:type="archimate:DiagramObject" id="id-d03-s2-3" archimateElement="id-el-comp-sched">
+          <bounds x="24" y="144" width="200" height="50"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-13" source="id-d03-s2-3" target="id-d03-s3-1" archimateRelationship="id-rel-trig-sched-dispatch"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-x1" source="id-d03-s2-3" target="id-d03-s2-2" archimateRelationship="id-rel-access-sched-queue"/>
+        </child>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-app-ghactions" targetConnections="id-c03-2" archimateElement="id-el-app-ghactions">
-        <bounds x="1120" y="70" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c03-3" source="id-d03-app-ghactions" target="id-d03-iface-subapi" archimateRelationship="id-rel-flow-ghactions-subapi"/>
+      <child xsi:type="archimate:DiagramObject" id="id-d03-p2" targetConnections="id-c03-2" archimateElement="id-el-proc-scheduling">
+        <bounds x="660" y="70" width="200" height="50"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-c03-3" source="id-d03-p2" target="id-d03-p3" archimateRelationship="id-rel-trig-scheduling-exec"/>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-node-ghhosted" archimateElement="id-el-node-ghhosted">
-        <bounds x="1385" y="70" width="220" height="50"/>
+      <child xsi:type="archimate:DiagramObject" id="id-grp-v3-3" archimateElement="id-el-grp-v3-3">
+        <bounds x="1240" y="20" width="560" height="616"/>
+        <child xsi:type="archimate:DiagramObject" id="id-d03-s3-3" targetConnections="id-c03-16 id-c03-17" archimateElement="id-el-sys-runner">
+          <bounds x="264" y="276" width="200" height="50"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-19" source="id-d03-s3-3" target="id-d03-s3-6" archimateRelationship="id-rel-access-runner-script"/>
+        </child>
+        <child xsi:type="archimate:DiagramObject" id="id-d03-s3-1" targetConnections="id-c03-13" archimateElement="id-el-comp-ghint">
+          <bounds x="24" y="120" width="200" height="144"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-14" source="id-d03-s3-1" target="id-d03-s3-2" archimateRelationship="id-rel-flow-ghint-childwf"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-15" source="id-d03-s3-1" target="id-d03-s1-3" archimateRelationship="id-rel-flow-ghint-ghapi2"/>
+        </child>
+        <child xsi:type="archimate:DiagramObject" id="id-d03-s3-6" targetConnections="id-c03-19" archimateElement="id-el-data-script">
+          <bounds x="24" y="288" width="200" height="50"/>
+        </child>
+        <child xsi:type="archimate:DiagramObject" id="id-d03-s3-4" archimateElement="id-el-node-research">
+          <bounds x="264" y="396" width="200" height="50"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-17" source="id-d03-s3-4" target="id-d03-s3-3" archimateRelationship="id-rel-comp-research-runner"/>
+        </child>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-comp-subwf" archimateElement="id-el-comp-subwf">
-        <bounds x="1650" y="70" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c03-4" source="id-d03-comp-subwf" target="id-d03-iface-subapi" archimateRelationship="id-rel-flow-subwf-subapi"/>
+      <child xsi:type="archimate:DiagramObject" id="id-d03-p3" targetConnections="id-c03-3" archimateElement="id-el-proc-exec">
+        <bounds x="1270" y="70" width="200" height="50"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-c03-4" source="id-d03-p3" target="id-d03-p4" archimateRelationship="id-rel-trig-exec-tracking"/>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-band-03-2" archimateElement="id-el-band-03-2">
-        <bounds x="20" y="230" width="2420" height="140"/>
+      <child xsi:type="archimate:DiagramObject" id="id-d03-s3-2" targetConnections="id-c03-14" archimateElement="id-el-comp-childwf">
+        <bounds x="1510" y="160" width="200" height="50"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-c03-16" source="id-d03-s3-2" target="id-d03-s3-3" archimateRelationship="id-rel-flow-childwf-runner"/>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-app-dispatcher" archimateElement="id-el-app-dispatcher">
-        <bounds x="60" y="280" width="220" height="50"/>
+      <child xsi:type="archimate:DiagramObject" id="id-grp-v3-4" archimateElement="id-el-grp-v3-4">
+        <bounds x="1850" y="20" width="560" height="616"/>
+        <child xsi:type="archimate:DiagramObject" id="id-d03-s4-2" archimateElement="id-el-comp-exec">
+          <bounds x="24" y="456" width="200" height="50"/>
+          <sourceConnection xsi:type="archimate:Connection" id="id-c03-x9" source="id-d03-s4-2" target="id-d03-s2-2" archimateRelationship="id-rel-trig-exec-queue"/>
+        </child>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-iface-subapi" targetConnections="id-c03-3 id-c03-4" archimateElement="id-el-iface-subapi">
-        <bounds x="325" y="280" width="220" height="50"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-comp-subapi" archimateElement="id-el-comp-subapi">
-        <bounds x="590" y="280" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c03-14" source="id-d03-comp-subapi" target="id-d03-data-record" archimateRelationship="id-rel-access-subapi-record"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-comp-queue" archimateElement="id-el-comp-queue">
-        <bounds x="855" y="280" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c03-13" source="id-d03-comp-queue" target="id-d03-data-record" archimateRelationship="id-rel-access-queue-record"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-comp-sched" archimateElement="id-el-comp-sched">
-        <bounds x="1120" y="280" width="220" height="50"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-comp-ghint" archimateElement="id-el-comp-ghint">
-        <bounds x="1385" y="280" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c03-5" source="id-d03-comp-ghint" target="id-d03-comp-childwf" archimateRelationship="id-rel-flow-ghint-childwf"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c03-11" source="id-d03-comp-ghint" target="id-d03-data-check" archimateRelationship="id-rel-flow-ghint-check"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-comp-exec" targetConnections="id-c03-10" archimateElement="id-el-comp-exec">
-        <bounds x="1650" y="280" width="220" height="50"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-iface-webhook" archimateElement="id-el-iface-webhook">
-        <bounds x="1915" y="280" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c03-10" source="id-d03-iface-webhook" target="id-d03-comp-exec" archimateRelationship="id-rel-flow-webhook-exec"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-art-sqlite" archimateElement="id-el-art-sqlite">
-        <bounds x="2180" y="280" width="220" height="50"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-band-03-3" archimateElement="id-el-band-03-3">
-        <bounds x="20" y="440" width="2420" height="140"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-comp-childwf" targetConnections="id-c03-5" archimateElement="id-el-comp-childwf">
-        <bounds x="590" y="490" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c03-6" source="id-d03-comp-childwf" target="id-d03-sys-runner" archimateRelationship="id-rel-flow-childwf-runner"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-sys-runner" targetConnections="id-c03-6" archimateElement="id-el-sys-runner">
-        <bounds x="855" y="490" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c03-8" source="id-d03-sys-runner" target="id-d03-data-experiment" archimateRelationship="id-rel-access-runner-experiment"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c03-9" source="id-d03-sys-runner" target="id-d03-data-script" archimateRelationship="id-rel-access-runner-script"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-node-research" archimateElement="id-el-node-research">
-        <bounds x="1120" y="490" width="220" height="50"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-data-experiment" targetConnections="id-c03-8" archimateElement="id-el-data-experiment">
-        <bounds x="1385" y="490" width="220" height="50"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-data-script" targetConnections="id-c03-9" archimateElement="id-el-data-script">
-        <bounds x="1650" y="490" width="220" height="50"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-band-03-4" archimateElement="id-el-band-03-4">
-        <bounds x="20" y="650" width="2420" height="140"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-data-check" targetConnections="id-c03-11" archimateElement="id-el-data-check">
-        <bounds y="700" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c03-12" source="id-d03-data-check" target="id-d03-actor-researcher" archimateRelationship="id-rel-serve-check-researcher"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d03-data-record" targetConnections="id-c03-13 id-c03-14" archimateElement="id-el-data-record">
-        <bounds y="700" width="220" height="50"/>
+      <child xsi:type="archimate:DiagramObject" id="id-d03-p4" targetConnections="id-c03-4" archimateElement="id-el-proc-tracking">
+        <bounds x="1880" y="70" width="200" height="50"/>
       </child>
     </element>
     <element xsi:type="archimate:ArchimateDiagramModel" name="View 04 - Application Cooperation and Integration Contracts" id="id-view-04" viewpoint="Application Cooperation">
@@ -612,7 +615,7 @@
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-d04-app-ghactions" archimateElement="id-el-app-ghactions">
         <bounds y="70" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c04-1" source="id-d04-app-ghactions" target="id-d04-iface-subapi" archimateRelationship="id-rel-flow-ghactions-subapi"/>
+        <sourceConnection xsi:type="archimate:Connection" id="id-c04-1" source="id-d04-app-ghactions" target="id-d04-comp-subapi" archimateRelationship="id-rel-flow-ghactions-subapi"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-d04-iface-webhook" archimateElement="id-el-iface-webhook">
         <bounds y="70" width="220" height="50"/>
@@ -627,13 +630,10 @@
       <child xsi:type="archimate:DiagramObject" id="id-d04-app-dispatcher" archimateElement="id-el-app-dispatcher">
         <bounds x="60" y="280" width="220" height="50"/>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d04-iface-subapi" targetConnections="id-c04-1" archimateElement="id-el-iface-subapi">
-        <bounds x="325" y="280" width="220" height="50"/>
-      </child>
       <child xsi:type="archimate:DiagramObject" id="id-d04-iface-adminapi" archimateElement="id-el-iface-adminapi">
         <bounds x="590" y="280" width="220" height="50"/>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d04-comp-subapi" archimateElement="id-el-comp-subapi">
+      <child xsi:type="archimate:DiagramObject" id="id-d04-comp-subapi" targetConnections="id-c04-1" archimateElement="id-el-comp-subapi">
         <bounds x="855" y="280" width="220" height="50"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-d04-comp-adminapi" archimateElement="id-el-comp-adminapi">
@@ -763,7 +763,6 @@
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-d06-comp-queue" archimateElement="id-el-comp-queue">
         <bounds x="325" y="70" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c06-6" source="id-d06-comp-queue" target="id-d06-data-reservation" archimateRelationship="id-rel-access-queue-reservation"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-c06-7" source="id-d06-comp-queue" target="id-d06-data-record" archimateRelationship="id-rel-access-queue-record"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-d06-comp-telemetry" archimateElement="id-el-comp-telemetry">
@@ -799,9 +798,6 @@
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-band-06-3" archimateElement="id-el-band-06-3">
         <bounds x="20" y="440" width="2950" height="140"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d06-data-reservation" targetConnections="id-c06-6" archimateElement="id-el-data-reservation">
-        <bounds x="1120" y="490" width="220" height="50"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-d06-data-queue" archimateElement="id-el-data-queue">
         <bounds x="1385" y="490" width="220" height="50"/>
@@ -932,10 +928,6 @@
       <child xsi:type="archimate:DiagramObject" id="id-d08-app-dispatcher" archimateElement="id-el-app-dispatcher">
         <bounds x="60" y="490" width="220" height="50"/>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d08-iface-subapi" archimateElement="id-el-iface-subapi">
-        <bounds x="325" y="490" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c08-3" source="id-d08-iface-subapi" target="id-d08-data-token" archimateRelationship="id-rel-access-subapi-token"/>
-      </child>
       <child xsi:type="archimate:DiagramObject" id="id-d08-iface-webhook" archimateElement="id-el-iface-webhook">
         <bounds x="590" y="490" width="220" height="50"/>
         <sourceConnection xsi:type="archimate:Connection" id="id-c08-4" source="id-d08-iface-webhook" target="id-d08-data-whsecret" archimateRelationship="id-rel-access-webhook-whsecret"/>
@@ -974,7 +966,7 @@
       <child xsi:type="archimate:DiagramObject" id="id-band-08-6" archimateElement="id-el-band-08-6">
         <bounds x="20" y="1070" width="1890" height="140"/>
       </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d08-data-token" targetConnections="id-c08-3" archimateElement="id-el-data-token">
+      <child xsi:type="archimate:DiagramObject" id="id-d08-data-token" archimateElement="id-el-data-token">
         <bounds y="1120" width="220" height="50"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-d08-data-whsecret" targetConnections="id-c08-4" archimateElement="id-el-data-whsecret">
@@ -1065,10 +1057,6 @@
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-d10-comp-queue" archimateElement="id-el-comp-queue">
         <bounds x="855" y="70" width="220" height="50"/>
-        <sourceConnection xsi:type="archimate:Connection" id="id-c10-2" source="id-d10-comp-queue" target="id-d10-data-reservation" archimateRelationship="id-rel-access-queue-reservation"/>
-      </child>
-      <child xsi:type="archimate:DiagramObject" id="id-d10-data-reservation" targetConnections="id-c10-2" archimateElement="id-el-data-reservation">
-        <bounds x="1120" y="70" width="220" height="50"/>
       </child>
       <child xsi:type="archimate:DiagramObject" id="id-d10-cap-scheduling" targetConnections="id-c10-1 id-c10-8 id-c10-9" archimateElement="id-el-cap-scheduling">
         <bounds x="1385" y="70" width="220" height="50"/>
