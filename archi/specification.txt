@@ -1,0 +1,1564 @@
+ARCHIMATE VIEW DESIGN SPECIFICATION Experiment Scheduling and
+Infrastructure Observability Platform Version: 1.0 Purpose:
+Authoritative textual specification for constructing and reviewing the
+ArchiMate model
+
+======================================================================
+0. DOCUMENT PURPOSE AND MODELLING RULES
+======================================================================
+
+This document specifies the intended content, semantics, relationships,
+and visual arrangement of every ArchiMate view in the model. It is
+intended to be used as the source of truth when building or correcting
+the ArchiMate model.
+
+The model describes a research group’s experiment scheduling solution
+and its integration with the group’s existing Universal Observation
+Platform (UOP).
+
+The model must be complete at the model level and coherent at the view
+level. A view is not a decorative collection of boxes. Every element
+shown must have a reason to be present, and every connection must
+express a real, defensible relationship.
+
+The same model elements must be reused across multiple views. Do not
+create duplicate elements merely because an element appears in more than
+one diagram. Views are different projections of one shared model.
+
+All element names, relationship names, view names, and documentation in
+the ArchiMate model must be in English.
+
+Do not invent implementation details that have not been established.
+Where a detail is intentionally unresolved, mark it as an assumption,
+constraint, or open decision rather than presenting it as fact.
+
+Do not add technologies or components merely because they are common in
+similar systems. In particular, do not introduce RabbitMQ, Redis,
+Kubernetes, ClearML, a second scheduler, a local Python Executor, a
+separate Notification Service, or a researcher-facing dashboard.
+
+The system is designed for a group of approximately a dozen or more
+researchers sharing a pool of computational machines. A machine may have
+a high-end multi-core CPU and one or more NVIDIA GPUs (for example, a
+Threadripper host with two NVIDIA A100 GPUs). The precise number and
+configuration of machines are variable.
+
+The two primary business outcomes have equal importance: 1. Automated
+Experiment Scheduling. 2. Infrastructure Observability.
+
+Scheduling must seek high effective throughput while protecting machines
+from overload. It must not be modelled as a simplistic fixed maximum
+number of jobs per machine.
+
+The existing UOP remains the observability platform. The project adds a
+separate FastAPI Dispatcher; it does not replace UOP or turn UOP into
+the experiment queue manager.
+
+====================================================================== 1.
+GLOBAL ARCHITECTURE FACTS AND CONSTRAINTS
+======================================================================
+
+1.1 Main actors and stakeholders
+
+Stakeholder: Research Team - Wants experiments to be submitted and
+scheduled automatically. - Wants fair and efficient use of shared
+compute resources. - Wants shorter and more predictable waiting times. -
+Wants to know whether an experiment is waiting, running, completed, or
+failed. - Researchers primarily interact through GitHub, not through a
+new application dashboard.
+
+Stakeholder: Infrastructure Administration - Wants visibility into
+machine health and utilization. - Needs CPU, RAM, GPU, availability, and
+load information. - Needs control over the infrastructure and the
+ability to manage experiment execution. - Uses the existing UOP for
+infrastructure observability.
+
+Business Actor: Researcher - Pushes experiment code or changes to
+GitHub. - Tracks submission and execution using GitHub workflow/job
+information and GitHub notifications. - May optionally have read-only
+Viewer access to UOP, but this is not required for the scheduling
+workflow. - Does not use a new researcher-facing dashboard.
+
+Business Actor: Infrastructure Administrator - Is responsible for
+infrastructure administration. - Is also the person responsible for
+team-level administration in this solution. - Uses UOP and
+administrative capabilities of the Dispatcher where required.
+
+Business Role: Infrastructure Operator - Is assigned to the
+Infrastructure Administrator. - Represents the operational
+responsibility for managing the compute pool and its availability.
+
+Do not model a separate team administrator as a different person or
+actor unless a later decision explicitly requires it.
+
+1.2 Main systems
+
+GitHub - Hosts repositories and source code. - Receives researcher
+pushes. - Runs the submission GitHub Actions workflow. - Runs child
+workflows on self-hosted GitHub runners. - Provides GitHub API
+operations used by the Dispatcher. - Provides workflow/job status and
+notifications to researchers. - Provides GitHub Checks used to
+communicate queue status and progress.
+
+Dispatcher - A separate FastAPI application. - Is the authoritative
+owner of experiment submissions, queue state, experiment statuses,
+scheduling decisions, and resource reservations. - Persists its state in
+SQLite. - Retrieves machine telemetry from the existing UOP API. -
+Interacts with GitHub through the GitHub API. - Receives GitHub workflow
+webhooks and reconciles execution state. - Does not become an
+observability platform.
+
+Universal Observation Platform (UOP) - Existing Java/Spring Boot
+application backed by PostgreSQL. - Collects and stores infrastructure
+observations through UOP Agents. - Exposes telemetry through its API. -
+Remains the authoritative observability platform. - Does not own
+experiment queue state or experiment scheduling decisions. - Only
+minimal integration changes should be made if the existing API needs to
+expose additional information.
+
+Research machines - Each machine in the research pool has a UOP Agent, a
+self-hosted GitHub Runner, and the required Python/CUDA experiment
+environment. - One machine is also the management host. - The management
+host runs the Dispatcher and the existing UOP deployment. - The
+management host may also execute experiments, but Dispatcher and UOP
+must receive operational priority and resource protection. - Additional
+machines run the runner and UOP Agent. - Machines may be Linux-based;
+the exact machine inventory is configuration data.
+
+1.3 Main technical decisions
+
+-   Submission starts when a researcher pushes to GitHub and GitHub
+    Actions runs a submission workflow.
+-   A GitHub-hosted runner executes a short job named decide.
+-   decide gathers submission metadata and sends an HTTPS POST directly
+    to the Dispatcher Submission API.
+-   This is a direct HTTP request from a GitHub Actions job. It is not
+    an incoming GitHub webhook.
+-   The Dispatcher stores the submission durably in SQLite.
+-   The Dispatcher scheduler obtains telemetry from UOP through its API.
+-   The Dispatcher checks GitHub runner/workflow/job state through
+    GitHub API and combines it with its own reservation records.
+-   The Dispatcher selects a machine, reserves it transactionally, and
+    starts a child workflow using GitHub API workflow_dispatch.
+-   The child workflow runs on the selected self-hosted GitHub Runner.
+-   The runner checks out the exact requested commit SHA and executes
+    the experiment.
+-   GitHub workflow webhooks inform the Dispatcher about execution
+    changes.
+-   Webhook signatures are verified using HMAC (X-Hub-Signature-256).
+-   Polling is a recovery/reconciliation mechanism, not the primary
+    event path.
+-   The Dispatcher updates GitHub Checks to communicate queue and
+    execution state.
+-   GitHub is the primary researcher-facing status and notification
+    channel.
+-   The Dispatcher does not send email notifications.
+
+1.4 Security and credentials
+
+These credentials are distinct and must not be represented as one
+generic token:
+
+A. Submission Bearer token - Used by the GitHub Actions submission job
+to authenticate to the Dispatcher Submission API. - Sent in the HTTP
+Authorization header. - Stored as a GitHub Actions secret and validated
+by the Dispatcher.
+
+B. GitHub webhook secret - Used by the Dispatcher to verify the HMAC
+signature of incoming GitHub workflow webhooks. - Used only for webhook
+authenticity verification. - Must not be confused with the submission
+Bearer token.
+
+C. Dispatcher GitHub API credential - Used by the Dispatcher to call
+GitHub API operations. - A fine-grained personal access token is the
+current working recommendation. - Permissions should be restricted to
+the required repositories and operations. - Rotation is required. - Do
+not assume broader permissions than necessary.
+
+D. Dispatcher-to-UOP service credentials - Dedicated technical
+credentials used by the Dispatcher to call UOP API. - Must not be a
+researcher’s personal account. - Must be represented separately from
+GitHub credentials.
+
+E. Machine mapping configuration - Maps a configured Machine ID to its
+GitHub runner label and UOP Monitor ID. - Do not invent a separate Agent
+ID in this mapping. - The UOP Monitor ID identifies the machine’s
+monitor in UOP.
+
+1.5 Experiment metadata and lifecycle
+
+The submission metadata includes at least: - Repository. - Commit SHA. -
+Experiment path. - Script to execute. - Optional experiment parameters.
+
+The exact metadata schema is an implementation decision, but the model
+must show that these data are passed from GitHub Actions to the
+Dispatcher and then to the child workflow.
+
+Experiment statuses: - TO_DECIDE - SCHEDULED - QUEUED - RUNNING -
+COMPLETED - FAILED - CANCELLED
+
+Meaning: - TO_DECIDE: submission has been accepted but has not yet been
+assigned a machine. - SCHEDULED: a machine has been selected and a
+reservation has been made. - QUEUED: the child workflow has been
+dispatched and is waiting for a runner to pick it up. - RUNNING:
+experiment execution has started. - COMPLETED: execution completed
+successfully. - FAILED: execution failed. - CANCELLED: execution or
+queued work was cancelled.
+
+Do not conflate experiment status with GitHub workflow status. They are
+related but distinct state concepts.
+
+1.6 Scheduling and resource management
+
+The Dispatcher is the sole owner of scheduling decisions and
+reservations.
+
+The Scheduler: - Reads current telemetry from UOP. - Checks machine
+availability and health. - Checks current GitHub runner/workflow/job
+state where possible. - Considers the Dispatcher’s own reservations and
+queue. - Evaluates CPU, RAM, GPU, and other relevant resource
+information. - Selects a suitable machine based on effective throughput
+and safety constraints. - Creates a reservation transactionally. - Must
+avoid assigning simultaneous submissions to conflicting resources. -
+Must account for the fact that GitHub API may not expose a complete
+mapping of every waiting job to every physical runner. - Must not assume
+GitHub API alone is a complete representation of resource allocation.
+
+Scheduling objective: - Maximize effective throughput while avoiding
+overload. - Avoid arbitrary fixed job-count limits as the sole
+scheduling rule. - Use telemetry and safety thresholds. - Consider
+resource contention and the machine’s current workload. - Exact scoring
+formula, weights, and thresholds remain implementation decisions unless
+later specified.
+
+The Scheduler may leave work in QUEUED while waiting for capacity or may
+choose another suitable machine. It must not start duplicate copies of
+the same experiment when recovering from failures.
+
+1.7 Failure, cancellation, and recovery
+
+Script failure: - The child workflow fails. - GitHub informs the
+researcher. - Dispatcher records the experiment as FAILED.
+
+Infrastructure failure: - The administrator sees the machine problem in
+UOP. - Dispatcher may wait for recovery or select another machine. - It
+must avoid duplicate execution during reassignment.
+
+No suitable resources: - Work remains queued. - Dispatcher updates
+GitHub Check information. - Queue position and ETA may be displayed as
+estimates, not guarantees.
+
+Cancellation: - Researchers may cancel their own experiments. -
+Infrastructure Administrator may cancel any experiment. - TO_DECIDE or
+QUEUED: remove the submission from the pending queue. - SCHEDULED:
+release the reservation and cancel the dispatched workflow where
+applicable. - RUNNING: attempt to cancel the workflow and stop
+execution. - Mark the experiment CANCELLED when cancellation is
+accepted/confirmed according to the implementation’s state rules.
+
+Resilience: - Webhook processing must be idempotent. - Dispatcher must
+recover state after restart from SQLite. - It must detect work that
+appears incomplete or inconsistent. - It must reconcile with GitHub
+after missed webhooks. - It must retry safely. - It must replan after
+machine failure without causing duplicate execution. - This is
+operational resilience, not full high availability. - There is no
+standby HA host, replicated Dispatcher cluster, or clustered database in
+the agreed scope.
+
+1.8 Deployment
+
+-   Dispatcher is deployed using Docker Compose on the management host.
+-   UOP has its own separate Docker Compose deployment.
+-   Dispatcher and UOP are separate applications and separate
+    deployments.
+-   A deployment script may coordinate updates to both projects, but it
+    does not merge their Compose deployments.
+-   The management host is also a research machine.
+-   Protect Dispatcher and UOP resources using appropriate
+    host/container resource controls (for example cgroups, systemd
+    controls, or Docker limits) and scheduler guardrails.
+-   Telemetry alone is not a hard resource guarantee.
+-   There is no mandatory reverse proxy or tunnel in the current design.
+-   Direct HTTPS access is acceptable.
+-   The Dispatcher uses SQLite for durable state.
+-   The UOP uses PostgreSQL.
+-   Do not model SQLite as part of UOP or PostgreSQL as the Dispatcher’s
+    queue store.
+
+1.9 Migration
+
+-   Old manual execution and the new automated solution may coexist
+    during a transition period.
+-   Avoid running the same experiment through both paths.
+-   UOP migration should be minimal.
+-   Deploy the complete Dispatcher.
+-   Install self-hosted runners on all machines from the start.
+-   Start with a new, empty Dispatcher queue.
+-   Do not import ClearML history or historical experiments.
+-   Cutover is manually activated by the Infrastructure Administrator.
+-   Repository-by-repository activation is an implementation option, not
+    a confirmed mandatory rule.
+-   Rollback includes disabling the new workflows, returning to manual
+    execution, rolling back applications, preserving/restoring SQLite,
+    and safely resolving experiments already in progress.
+
+======================================================================
+2. GLOBAL ARCHIMATE MODELLING CONVENTIONS
+======================================================================
+
+2.1 Element reuse
+
+Create one canonical model element for each real actor, application,
+component, node, device, data object, service, capability, requirement,
+or other concept.
+
+Reuse the same element in every view where it is relevant. Do not clone
+an element to make a diagram easier to arrange.
+
+Examples: - The Dispatcher Application is the same element in the
+context, application structure, deployment, and lifecycle views. - The
+UOP Application is the same element in the context, application
+cooperation, and deployment views. - The GitHub platform is the same
+element in the context, process, and application cooperation views. - A
+research machine is the same configured machine concept in resource
+scheduling and deployment views.
+
+2.2 Relationships must have semantic meaning
+
+Use ArchiMate relationships according to their actual meaning. Do not
+draw arbitrary connectors merely to make diagrams look connected.
+
+Use: - Composition when a whole structurally consists of parts. -
+Aggregation when a whole groups parts without strong lifecycle
+ownership. - Assignment when an actor/role is assigned to a process,
+function, or responsibility, or when active structure performs
+behavior. - Realization when a more concrete element realizes a service,
+capability, requirement, or higher-level abstraction. - Serving when a
+service or behavior is provided to and used by another element. - Access
+when behavior reads, writes, or otherwise accesses data. - Triggering
+when one behavior causes or initiates another behavior. - Flow when
+information, control, or another payload is transferred between
+behaviors. - Influence when a goal or driver is influenced by an
+outcome. - Association only when a more precise relationship is not
+appropriate. - Specialization only when one concept is a more specific
+kind of another.
+
+Do not use Association as a universal connector.
+
+2.3 Relationship direction
+
+Every directed relationship must point in the semantically correct
+direction.
+
+Examples: - Researcher triggers submission behavior. - Submission
+workflow sends a submission request to the Dispatcher API. - Dispatcher
+Scheduler accesses telemetry through the UOP API. - Dispatcher invokes
+GitHub API to dispatch a child workflow. - Child workflow is assigned to
+a self-hosted runner for execution. - UOP Agent sends observations to
+UOP. - UOP API serves telemetry to the Dispatcher.
+
+Do not reverse a relationship just because the diagram layout is easier.
+
+2.4 View completeness
+
+For each view: - Every displayed element must be relevant to the view’s
+question. - Every relationship must be visible and connected to the
+correct endpoints. - Avoid isolated boxes unless the isolation is
+intentional and explained. - Avoid connectors that visually cross
+unrelated elements where a better layout is possible. - Do not show the
+same logical relationship twice in the same view. - Do not create
+connections between elements solely because they are near each other. -
+Use relationship labels where the meaning is not obvious. - Use grouping
+to clarify boundaries, not to hide missing relationships. - Prefer a
+readable flow direction, generally left-to-right for processes and
+top-to-bottom for hierarchies. - Keep enough spacing for labels and
+relationship lines. - Do not compress a complex architecture into a tiny
+diagram. - Split views when the purpose or level of detail changes.
+
+2.5 View-specific detail
+
+A view is not required to show every element in the model. It must show
+all elements and relationships necessary to answer its stated question.
+
+Do not force all model elements into every view. The complete model is
+the union of the views, not a single enormous diagram.
+
+2.6 Diagram connections and model relationships
+
+A relationship existing in the model is not sufficient. If the
+relationship is important to a view, the view must contain a visible
+connection referencing that relationship.
+
+For each view, verify: - All intended nodes are present. - All intended
+relationships are represented by diagram connections. - Each
+connection’s source and target reference the intended diagram objects. -
+Each diagram connection references the correct model relationship. - No
+connection points to a missing element. - No relationship is
+accidentally represented as a detached or invisible connector. - No
+critical component is isolated due to a missing diagram connection.
+
+2.7 Naming
+
+Use concise English names, with stable terminology: - Experiment
+Submission Workflow - Dispatcher Submission API - Queue Management -
+Scheduler - Telemetry Client - GitHub Integration - Execution Tracking -
+Administration API - Dispatcher SQLite Database - UOP API - UOP Agent -
+Self-hosted GitHub Runner - Research Machine - Management Host
+
+Avoid inconsistent synonyms for the same element.
+
+======================================================================
+3. VIEW 01 — BUSINESS CONTEXT AND STAKEHOLDERS
+======================================================================
+
+Purpose: Explain why the solution exists, who is involved, and which
+business outcomes it must deliver.
+
+Primary question: Who needs the solution, what do they need, and which
+business outcomes are in scope?
+
+Scope: Business layer, with only the major application/system names
+shown as external context where necessary.
+
+Required elements: - Research Team stakeholder. - Infrastructure
+Administration stakeholder. - Researcher business actor. -
+Infrastructure Administrator business actor. - Infrastructure Operator
+business role. - Automated Experiment Scheduling goal. - Infrastructure
+Observability goal. - Efficient Shared Resource Utilization goal. -
+Reduced Experiment Waiting Time goal. - Infrastructure Health Visibility
+goal. - GitHub as the existing researcher interaction platform, if
+needed to explain the current interaction. - UOP as the existing
+observability platform, if needed to explain the administrator’s current
+tool.
+
+Required relationships: - Researcher is associated with / realizes the
+Research Team’s participation in the process, using an appropriate
+actor-stakeholder relationship. - Infrastructure Administrator is
+associated with the Infrastructure Administration stakeholder. -
+Infrastructure Operator role is assigned to Infrastructure
+Administrator. - Research Team stakeholder is associated with
+scheduling, fairness, waiting-time, and experiment-result concerns. -
+Infrastructure Administration stakeholder is associated with
+observability and infrastructure-control concerns. - Automated
+Experiment Scheduling goal contributes to efficient shared resource
+utilization and reduced waiting time. - Infrastructure Observability
+goal contributes to infrastructure health visibility and operational
+control. - The two primary goals must be presented as equally important,
+not as one being subordinate to the other.
+
+Visual arrangement: - Stakeholders across the top or left. - Business
+actors and role in the middle. - Goals/outcomes across the bottom or
+right. - Draw explicit connections from each stakeholder/actor to the
+goals they care about. - Keep the two primary goals visually balanced. -
+Do not show technical classes, databases, containers, or low-level API
+endpoints here.
+
+Acceptance checks: - It is immediately clear who submits experiments. -
+It is immediately clear who administers infrastructure. - It is clear
+that researchers primarily use GitHub. - It is clear that administrators
+use UOP for observability. - It is clear that scheduling and
+observability are co-equal goals. - No researcher dashboard is implied.
+
+======================================================================
+4. VIEW 02 — SOLUTION ECOSYSTEM CONTEXT
+======================================================================
+
+Purpose: Show the system boundary and the major external systems,
+internal solution, people, and machines that interact.
+
+Primary question: What systems and actors participate in the overall
+solution, and how do they interact?
+
+Required elements: - Researcher. - Infrastructure Administrator. -
+GitHub. - Experiment Scheduling Dispatcher. - Existing UOP. - Research
+Machine Pool. - Management Host. - Self-hosted GitHub Runner (as a
+role/type or major component). - UOP Agent. - Dispatcher SQLite
+Database. - UOP PostgreSQL Database, if showing internal persistence at
+this level.
+
+Required relationships and flows: - Researcher pushes code to GitHub. -
+GitHub Actions submission workflow sends submission metadata to
+Dispatcher. - Dispatcher queries UOP API for telemetry. - UOP Agents
+send observations to UOP. - Dispatcher calls GitHub API to dispatch
+child workflows and update Checks. - GitHub child workflow is executed
+by a self-hosted runner on a selected research machine. - Researcher
+receives status and notifications through GitHub. - Infrastructure
+Administrator uses UOP to observe infrastructure. - Dispatcher stores
+queue and scheduling state in SQLite. - UOP stores observations in
+PostgreSQL. - Each research machine is monitored by a UOP Agent and
+provides a self-hosted runner.
+
+Visual arrangement: - Left: people and GitHub/researcher interaction. -
+Center: Dispatcher as the new scheduling control plane. - Right:
+research machine pool and execution environment. - Bottom or
+upper-right: existing UOP as the observability platform. - Make the
+Dispatcher-UOP telemetry integration visually distinct from the GitHub
+workflow integration. - Make the execution path from GitHub to a
+selected runner easy to follow. - Clearly show that UOP and Dispatcher
+are separate applications. - Clearly show that the machine pool is
+external infrastructure operated by the team.
+
+Acceptance checks: - No ambiguous ownership of queue state. - No
+implication that UOP schedules experiments. - No implication that GitHub
+selects the physical machine. - No implication that researchers interact
+directly with Dispatcher UI. - Both observability and scheduling are
+visible in the ecosystem.
+
+======================================================================
+5. VIEW 03 — EXPERIMENT SUBMISSION AND EXECUTION PROCESS
+======================================================================
+
+Purpose: Show the complete end-to-end operational process from
+researcher push to experiment completion or failure.
+
+Primary question: What happens from the moment a researcher pushes an
+experiment until it has executed and its status is reported?
+
+Required behavior elements, in sequence: 1. Researcher Pushes Experiment
+Changes. 2. GitHub Starts Submission Workflow. 3. Submission Job
+Collects Metadata (decide). 4. Submission Job Sends HTTPS Request. 5.
+Dispatcher Validates Submission. 6. Dispatcher Persists Submission. 7.
+Scheduler Evaluates Available Resources. 8. Scheduler Selects and
+Reserves Machine. 9. Dispatcher Starts Child Workflow through GitHub
+API. 10. GitHub Queues Child Workflow. 11. Self-hosted Runner Starts
+Child Workflow. 12. Runner Checks Out Exact Commit SHA. 13. Runner
+Executes Experiment Script. 14. GitHub Reports Workflow Result. 15.
+Dispatcher Reconciles Execution State. 16. Dispatcher Updates GitHub
+Check. 17. Researcher Views Status / Receives GitHub Notification.
+
+Required data objects or data concepts: - Repository. - Commit SHA. -
+Experiment Path. - Script. - Optional Parameters. - Submission
+Request. - Experiment Record. - Machine Reservation. - Execution
+Result. - GitHub Check Status.
+
+Required relationships: - Researcher triggers the GitHub submission
+workflow. - Submission workflow triggers metadata collection. - Metadata
+collection flows to Dispatcher Submission API. - Submission API triggers
+validation and persistence. - Persistence writes to Dispatcher SQLite. -
+Scheduler accesses queue state and telemetry. - Scheduler creates a
+reservation. - Dispatcher GitHub Integration triggers
+workflow_dispatch. - Child workflow is assigned to the selected
+runner. - Runner accesses the repository at the specified commit SHA. -
+Runner executes the experiment script. - GitHub workflow result flows to
+Dispatcher through webhook or polling reconciliation. - Dispatcher
+updates experiment state and GitHub Check. - GitHub provides status to
+Researcher.
+
+Important distinction: The submission request is a direct HTTPS POST
+from a GitHub Actions job. It is not a GitHub webhook. The
+execution-status webhook is a separate inbound integration from GitHub
+to Dispatcher.
+
+Visual arrangement: - Use a left-to-right process. - Put the researcher
+and GitHub submission workflow at the left. - Put Dispatcher submission
+and scheduling in the center. - Put GitHub child workflow and selected
+machine runner at the right. - Show result/status feedback as a return
+path to Dispatcher and then GitHub. - Use separate visual lanes or
+groupings for Researcher/GitHub, Dispatcher, and Research Machine. -
+Avoid drawing the entire UOP internals here; show only the telemetry
+dependency from Scheduler to UOP API if needed.
+
+Acceptance checks: - The exact commit SHA is visibly carried through to
+checkout. - The child workflow is distinct from the submission
+workflow. - Dispatcher, not GitHub, makes the machine selection. - The
+runner executes the experiment. - Status returns to Dispatcher and
+GitHub. - The process does not imply a long-lived GitHub-hosted runner
+waits in the queue.
+
+======================================================================
+6. VIEW 04 — DISPATCHER APPLICATION STRUCTURE
+======================================================================
+
+Purpose: Show the internal logical structure of the FastAPI Dispatcher
+and the responsibilities of its components.
+
+Primary question: Which components make up the Dispatcher, what does
+each own, and how do they collaborate?
+
+Required application elements: - Experiment Scheduling Dispatcher
+(Application Component). - Dispatcher Submission API. - Queue
+Management. - Scheduler. - Telemetry Client. - GitHub Integration. -
+Execution Tracking. - Administration API. - Dispatcher SQLite Database.
+
+Component responsibilities:
+
+Experiment Scheduling Dispatcher: - Top-level application component. -
+Hosts the APIs and internal application components. - Does not represent
+a separate scheduler or database.
+
+Dispatcher Submission API: - Exposes the endpoint used by GitHub
+Actions. - Authenticates the submission Bearer token. - Validates
+incoming submission metadata. - Passes accepted submissions to Queue
+Management. - Does not own durable queue state itself.
+
+Queue Management: - Sole owner of experiment records, statuses, queue
+ordering, and machine reservations. - Persists data in SQLite. -
+Provides state to Scheduler and Execution Tracking. - Applies state
+transitions. - Ensures reservation and queue operations are
+transactionally safe. - Must be the authoritative state owner, not
+GitHub or UOP.
+
+Scheduler: - Evaluates queued submissions. - Retrieves telemetry through
+Telemetry Client. - Uses GitHub Integration information about
+runner/workflow state. - Uses Queue Management state and reservations. -
+Selects a machine. - Requests a transactional reservation from Queue
+Management. - Triggers dispatch through GitHub Integration after a valid
+reservation. - Does not independently persist a second copy of queue
+state.
+
+Telemetry Client: - Calls UOP API using dedicated service credentials. -
+Retrieves machine telemetry and monitor information. - Maps configured
+Machine IDs to UOP Monitor IDs. - Provides telemetry to Scheduler. -
+Does not store the authoritative observations database.
+
+GitHub Integration: - Calls GitHub API. - Dispatches child workflows
+using workflow_dispatch. - Updates GitHub Checks. - Retrieves
+runner/workflow/job information. - Handles GitHub webhook
+authentication/verification at the integration boundary or through a
+clearly modelled inbound webhook endpoint. - Uses the Dispatcher GitHub
+API credential. - Does not own experiment status as the system of
+record.
+
+Execution Tracking: - Receives and interprets GitHub workflow events. -
+Supports polling/reconciliation when webhooks are missed. - Updates
+Queue Management with execution state changes. - Coordinates safe
+recovery and consistency checks. - Does not maintain an independent
+authoritative status store.
+
+Administration API: - Exposes administrative operations. - Supports
+infrastructure/experiment administration actions in the agreed scope. -
+Allows authorized cancellation and operational management. - Uses Queue
+Management and relevant components. - Do not invent a full
+administrative dashboard or detailed endpoint set.
+
+Dispatcher SQLite Database: - Durable storage for submissions, queue
+state, experiment statuses, reservations, and recovery-related state. -
+Is owned by Queue Management. - Is not UOP’s database.
+
+Required relationships: - Dispatcher top-level component composes or
+aggregates its logical components. - Submission API serves GitHub
+Actions submission requests. - Submission API triggers Queue Management
+acceptance/persistence behavior. - Queue Management accesses SQLite for
+create/read/update operations. - Scheduler accesses Queue Management
+state. - Scheduler uses Telemetry Client. - Scheduler uses GitHub
+Integration. - Scheduler requests reservation through Queue
+Management. - Scheduler triggers GitHub Integration to dispatch child
+workflow. - GitHub Integration receives GitHub workflow events and
+provides execution information. - Execution Tracking updates Queue
+Management. - Administration API uses Queue Management and relevant
+administrative behavior. - Administration API must not bypass Queue
+Management to modify database state directly.
+
+Visual arrangement: - Top: Dispatcher Application boundary. - Left edge:
+Submission API and Administration API as entry points. - Center: Queue
+Management and Scheduler. - Right: Telemetry Client and GitHub
+Integration as external integration adapters. - Bottom: SQLite as
+persistent storage, connected to Queue Management. - Execution Tracking
+sits between GitHub Integration events and Queue Management state
+updates. - Show internal calls/uses explicitly; avoid a row of
+disconnected component boxes.
+
+Acceptance checks: - Queue Management is visibly the single owner of
+state. - SQLite is connected to Queue Management. - Scheduler is
+connected to telemetry, GitHub integration, and queue state. - Execution
+Tracking updates Queue Management rather than owning separate status. -
+Submission API and Administration API are distinct interfaces but part
+of one FastAPI application. - No Notification Service, message broker,
+Redis, or second scheduler is present.
+
+======================================================================
+7. VIEW 05 — APPLICATION COOPERATION AND INTEGRATION CONTRACTS
+======================================================================
+
+Purpose: Show the application-level collaborations and integration
+contracts between GitHub, Dispatcher, UOP, and the machine execution
+environment.
+
+Primary question: Which application services and interfaces are used
+across system boundaries, and in which direction does information flow?
+
+Required application elements: - GitHub Actions Submission Workflow. -
+GitHub API. - GitHub Workflow Webhook. - GitHub Checks. - Dispatcher
+Submission API. - Dispatcher Administration API. - Dispatcher
+Scheduler. - Dispatcher Telemetry Client. - Dispatcher GitHub
+Integration. - Dispatcher Execution Tracking. - UOP API. - UOP Agent. -
+Self-hosted GitHub Runner. - Dispatcher SQLite Database. - UOP
+PostgreSQL Database.
+
+Required services/interfaces: - Dispatcher Submission API (HTTPS
+endpoint). - UOP Telemetry API. - GitHub Workflow Dispatch API. - GitHub
+Checks API. - GitHub Workflow Status/Webhook interface. - GitHub
+repository checkout interface.
+
+Required flows: A. Submission: GitHub Actions Submission Workflow ->
+Dispatcher Submission API - HTTPS POST. - Bearer submission token. -
+Payload contains repository, commit SHA, experiment path, script, and
+optional parameters.
+
+B. Telemetry: Dispatcher Telemetry Client -> UOP API - HTTPS/API
+request. - Dedicated Dispatcher-to-UOP service credentials. - Request
+asks for machine/monitor telemetry. UOP API -> Dispatcher Telemetry
+Client - Returns telemetry data used for scheduling.
+
+C. Child workflow dispatch: Dispatcher GitHub Integration -> GitHub
+Workflow Dispatch API - Authenticated GitHub API request. - Passes
+machine runner label and experiment execution metadata, including exact
+commit SHA and experiment path/script.
+
+D. Runner execution: GitHub child workflow -> Self-hosted GitHub
+Runner - Workflow is routed to the configured runner label. Self-hosted
+GitHub Runner -> GitHub repository - Checks out exact commit SHA.
+Self-hosted GitHub Runner -> Experiment Script - Executes the requested
+script in the configured Python/CUDA environment.
+
+E. Execution tracking: GitHub Workflow Webhook -> Dispatcher Execution
+Tracking - HMAC signature verification using X-Hub-Signature-256. -
+Webhook is idempotently processed. Dispatcher Execution Tracking ->
+Queue Management - Applies experiment status changes.
+Polling/reconciliation: Dispatcher GitHub Integration -> GitHub API -
+Retrieves workflow/job/runner state when necessary to repair missed or
+inconsistent webhook updates.
+
+F. Status feedback: Dispatcher GitHub Integration -> GitHub Checks API -
+Updates check status, queue position, number of jobs ahead, and ETA
+estimate. GitHub -> Researcher - Displays workflow/check status and
+sends GitHub notifications.
+
+G. Observability: UOP Agent -> UOP ingestion/API. UOP -> UOP PostgreSQL
+for persistence. Infrastructure Administrator -> UOP interface for
+monitoring.
+
+Credential separation: - Submission Bearer token: GitHub Actions to
+Dispatcher. - Webhook secret: GitHub webhook authenticity to
+Dispatcher. - GitHub API credential: Dispatcher to GitHub API. - UOP
+service credentials: Dispatcher to UOP API.
+
+Visual arrangement: - Group by application boundary: GitHub, Dispatcher,
+UOP, Research Machine. - Draw every interface crossing a boundary. -
+Label each connector with protocol/purpose where useful. - Use visibly
+different paths for submission, telemetry, workflow dispatch, webhook
+tracking, and check updates. - Avoid showing credentials as generic data
+flows between unrelated systems. - Show SQLite and PostgreSQL as
+separate data stores owned by separate applications.
+
+Acceptance checks: - Each integration has the correct direction. - The
+submission POST is not labelled as a GitHub webhook. - GitHub webhook is
+inbound to Dispatcher. - Telemetry is pulled by Dispatcher from UOP. -
+Observations are pushed by UOP Agents to UOP. - GitHub Checks are
+updated by Dispatcher. - The four credential types are not conflated.
+
+======================================================================
+8. VIEW 06 — UOP INTERNAL STRUCTURE AND OBSERVABILITY
+======================================================================
+
+Purpose: Represent the existing Universal Observation Platform
+sufficiently to explain the telemetry path used by the Dispatcher,
+without inventing internal implementation details.
+
+Primary question: How does the existing UOP collect, persist, and expose
+machine observations to the Dispatcher?
+
+Required elements at the level currently established: - Universal
+Observation Platform (Application Component). - UOP API / Backend. - UOP
+Agent. - Observation ingestion/processing behavior, using names verified
+against the actual UOP repository. - Monitor management behavior, using
+names verified against the actual UOP repository. - Observation
+persistence behavior, using names verified against the actual UOP
+repository. - PostgreSQL database. - Research Machine. - Dispatcher
+Telemetry Client. - Infrastructure Administrator.
+
+Important source-of-truth constraint: The exact internal UOP component
+names and relationships must be checked against the actual UOP
+repository before finalizing this view. Do not fabricate service names,
+controllers, classes, endpoints, database tables, or internal
+boundaries.
+
+Known architecture facts: - UOP is an existing Java/Spring Boot
+application. - UOP uses PostgreSQL. - UOP Agents run on research
+machines. - Agents send observations to UOP. - UOP exposes telemetry
+through an API. - Dispatcher consumes telemetry from UOP. - UOP remains
+the observability platform. - Dispatcher does not own UOP observations
+or UOP monitor state.
+
+Required relationships: - UOP Agent sends observations to UOP ingestion
+behavior. - UOP backend processes/records observations using the actual
+repository-supported structure. - UOP persistence behavior accesses
+PostgreSQL. - UOP API serves telemetry to Dispatcher Telemetry Client. -
+Infrastructure Administrator uses UOP observability capabilities. -
+Research Machine is associated with the UOP Agent deployed on it.
+
+Visual arrangement: - Left: Research Machine and UOP Agent. - Center:
+UOP application boundary with verified API/backend behavior. - Bottom:
+PostgreSQL. - Right: Dispatcher Telemetry Client as an external
+consumer. - Administrator may be shown above or to the side using UOP. -
+Use only verified internal component names. - If repository inspection
+is not available, mark internal details as “to be verified” rather than
+inventing them.
+
+Acceptance checks: - UOP is shown as an existing application, not a
+newly built subsystem. - PostgreSQL belongs to UOP. - Agent observations
+flow into UOP. - Dispatcher pulls telemetry from UOP. - No experiment
+queue or scheduling decision is placed inside UOP. - Internal labels
+match the actual UOP repository.
+
+======================================================================
+9. VIEW 07 — TECHNOLOGY AND DEPLOYMENT
+======================================================================
+
+Purpose: Show where the applications and execution capabilities run, and
+which technologies form the runtime environment.
+
+Primary question: Which software is deployed on which host, and where
+does experiment execution take place?
+
+Required technology elements: - Management Host. - Additional Research
+Machine(s). - Experiment Scheduling Dispatcher deployment. - UOP
+deployment. - Dispatcher Docker Compose deployment. - UOP Docker Compose
+deployment. - Dispatcher FastAPI/Python runtime. - Dispatcher SQLite
+storage. - UOP Java/Spring Boot runtime. - UOP PostgreSQL database. -
+UOP Agent runtime. - Self-hosted GitHub Runner runtime. - Python/CUDA
+experiment environment. - GitHub-hosted runner used for the short
+submission job. - GitHub cloud service. - HTTPS network connection to
+Dispatcher. - GitHub API/webhook network connections.
+
+Deployment facts: - Dispatcher and UOP are separate applications. - They
+have separate Docker Compose deployments. - Both are deployed on the
+management host in the current arrangement. - The management host is
+also a research machine. - Additional research machines host UOP Agents
+and self-hosted GitHub Runners. - All research machines have the
+required experiment environment. - The Dispatcher is not deployed to
+every research machine. - The GitHub-hosted submission runner is not the
+experiment execution machine. - Child workflows execute on the
+self-hosted runner selected by the Dispatcher.
+
+Required relationships: - Management Host composes/hosts the Dispatcher
+deployment and UOP deployment. - Dispatcher deployment realizes/runs the
+Dispatcher application. - UOP deployment realizes/runs UOP. - Dispatcher
+runtime accesses SQLite. - UOP runtime accesses PostgreSQL. - Research
+Machine hosts UOP Agent and self-hosted GitHub Runner. - Self-hosted
+GitHub Runner uses the Python/CUDA experiment environment. -
+GitHub-hosted runner executes the submission workflow. - GitHub cloud
+triggers or schedules child workflow on the selected self-hosted runner
+according to the configured runner label.
+
+Resource protection: - Management Host also runs experiments. -
+Dispatcher and UOP need operational priority. - Resource limits/controls
+may be implemented using cgroups, systemd, or Docker limits. - Scheduler
+guardrails are required. - Telemetry alone does not guarantee resource
+isolation. - Exact limits are not yet specified; do not invent numerical
+CPU/RAM limits.
+
+Visual arrangement: - Use a deployment diagram with physical nodes/hosts
+as the outermost containers. - Management Host on the left or center,
+with separate Dispatcher and UOP deployment groups. - Additional
+Research Machines on the right, with UOP Agent, runner, and experiment
+environment. - GitHub cloud and GitHub-hosted runner outside the local
+machine pool. - Draw network communication paths between cloud GitHub,
+Dispatcher, UOP, and runners. - Make it obvious that the management host
+is also one of the research machines.
+
+Acceptance checks: - Separate Compose deployments are visible. - SQLite
+and PostgreSQL are on the correct application side. - GitHub-hosted and
+self-hosted runners are clearly distinguished. - Every machine has the
+intended agent/runner relationship. - The management host is not
+incorrectly modelled as a dedicated server that never runs
+experiments. - Resource protection is represented without invented
+thresholds.
+
+======================================================================
+10. VIEW 08 — RESOURCE-AWARE SCHEDULING AND MACHINE SELECTION
+======================================================================
+
+Purpose: Explain how the Dispatcher makes a machine selection using
+telemetry, queue state, runner state, and reservations.
+
+Primary question: How does the Scheduler decide where an experiment can
+run while maximizing throughput and avoiding overload?
+
+Required elements: - Experiment Queue. - Scheduler. - Queue
+Management. - Telemetry Client. - UOP API. - UOP Monitor / machine
+telemetry concept. - Research Machine A/B/N or generic Research Machine
+Pool. - CPU utilization/capacity concept. - RAM utilization/capacity
+concept. - GPU utilization/capacity concept. - Machine
+availability/health concept. - GitHub runner/workflow/job state. -
+GitHub API. - Machine Reservation. - Experiment Submission. - Selected
+Machine. - Queue status.
+
+Required behavior: 1. Scheduler reads pending submissions from Queue
+Management. 2. Scheduler retrieves current telemetry from UOP through
+Telemetry Client. 3. Scheduler retrieves relevant GitHub
+runner/workflow/job state through GitHub Integration. 4. Scheduler reads
+its own reservations and queue state. 5. Scheduler evaluates machine
+suitability and load. 6. Scheduler selects a machine based on throughput
+and safety. 7. Scheduler requests a transactional reservation from Queue
+Management. 8. Queue Management persists the reservation. 9. Scheduler
+triggers child workflow dispatch for the selected machine. 10. If no
+machine is suitable, the submission remains queued. 11. Scheduler may
+reconsider the submission when new telemetry or execution state arrives.
+
+Required relationships: - Scheduler accesses pending queue data from
+Queue Management. - Scheduler uses Telemetry Client. - Telemetry Client
+requests telemetry from UOP API. - UOP API serves telemetry. - Scheduler
+uses GitHub Integration for runner/workflow/job state. - Scheduler reads
+current reservations from Queue Management. - Scheduler triggers a
+reservation request. - Queue Management writes reservation to SQLite. -
+Scheduler selects a machine and triggers child workflow dispatch. -
+Selected machine is associated with its runner label and UOP Monitor ID
+through machine mapping configuration.
+
+Important rules: - The Scheduler owns the decision logic. - Queue
+Management owns the durable reservation and queue state. - UOP owns
+telemetry observations. - GitHub owns workflow execution state. -
+Dispatcher combines all these sources; no single source is sufficient by
+itself. - A GitHub runner being online does not by itself prove that the
+machine has enough CPU/RAM/GPU capacity. - A telemetry snapshot does not
+by itself prove that the runner is free. - The Scheduler must account
+for its own reservations because GitHub may not expose all
+waiting-job-to-runner mappings. - Reservations must be transactionally
+protected against concurrent scheduler decisions. - The objective is
+effective throughput with safety guardrails, not a fixed job count per
+machine. - The exact scheduling score, thresholds, and resource model
+are open implementation decisions.
+
+Visual arrangement: - Left: queued experiment submissions and Queue
+Management. - Center: Scheduler decision process. - Top/right: UOP
+telemetry and GitHub runner-state inputs. - Right: candidate research
+machines with resource/health indicators. - Bottom: transactional
+reservation and selected machine/dispatch result. - Draw all input paths
+into Scheduler and all decision/output paths out of Scheduler. -
+Distinguish observed telemetry from Dispatcher-owned reservation state.
+
+Acceptance checks: - Scheduler receives all required input categories. -
+Reservations are explicit and persisted by Queue Management. - GitHub
+state and UOP telemetry are separate inputs. - No direct UOP-to-GitHub
+scheduling relationship is implied. - The selected machine is connected
+to its runner configuration. - No fixed arbitrary concurrency cap is
+presented as the whole scheduling algorithm.
+
+======================================================================
+11. VIEW 09 — EXPERIMENT LIFECYCLE AND STATE TRANSITIONS
+======================================================================
+
+Purpose: Show the experiment state machine, its triggers, and the system
+components responsible for state transitions.
+
+Primary question: What states can an experiment enter, and what events
+cause transitions between them?
+
+Required states: - TO_DECIDE - SCHEDULED - QUEUED - RUNNING -
+COMPLETED - FAILED - CANCELLED
+
+Required state meanings: TO_DECIDE: - Submission accepted and stored. -
+Not yet assigned to a machine.
+
+SCHEDULED: - Machine selected. - Reservation created. - Child workflow
+dispatch may be in progress or has been initiated according to
+implementation state rules.
+
+QUEUED: - Child workflow has been dispatched. - Waiting for a
+self-hosted runner to pick it up.
+
+RUNNING: - Execution has started on the selected runner.
+
+COMPLETED: - Experiment execution completed successfully.
+
+FAILED: - Experiment execution or a required execution step failed.
+
+CANCELLED: - Experiment was cancelled by an authorized user or
+administrator.
+
+Required transitions: - Submission accepted -> TO_DECIDE. - Scheduler
+selects machine and reserves it -> SCHEDULED. - Child workflow
+dispatched and waiting for runner -> QUEUED. - Runner starts execution
+-> RUNNING. - Successful workflow completion -> COMPLETED. - Failed
+execution/workflow -> FAILED. - Authorized cancellation from a
+cancellable state -> CANCELLED. - Infrastructure failure may cause a
+safe return to scheduling/replanning, but the exact intermediate
+state/transition policy must be explicitly specified before
+implementation. - Retry/replan must not create duplicate active
+executions.
+
+Required event/owner mapping: - Submission API / Queue Management
+creates TO_DECIDE. - Scheduler / Queue Management applies SCHEDULED
+after reservation. - GitHub Integration / Execution Tracking applies
+QUEUED based on dispatch state. - GitHub workflow event or
+reconciliation indicates RUNNING. - GitHub completion
+event/reconciliation indicates COMPLETED or FAILED. - Administration API
+/ authorized researcher cancellation triggers cancellation handling. -
+Queue Management remains the state authority. - GitHub workflow status
+is external evidence, not the same state machine.
+
+Visual arrangement: - Use a state/transition diagram or a clear
+lifecycle flow. - Put the normal path in a straight line: TO_DECIDE ->
+SCHEDULED -> QUEUED -> RUNNING -> COMPLETED. - Show FAILED and CANCELLED
+as terminal outcomes branching from relevant states. - Show
+failure/recovery/replanning as a separate guarded path, not as an
+unexplained arrow. - Label transitions with events/conditions. - Avoid
+drawing components as states; states must be clearly distinct from
+actors and services.
+
+Acceptance checks: - All seven statuses are present. - QUEUED is not
+confused with TO_DECIDE. - SCHEDULED is explicitly associated with a
+machine reservation. - QUEUED means child workflow dispatched but
+waiting for runner. - Experiment status is distinct from GitHub workflow
+status. - Failure and cancellation paths are visible. - Recovery does
+not imply duplicate execution.
+
+======================================================================
+12. VIEW 10 — SECURITY, TRUST BOUNDARIES, AND CREDENTIALS
+======================================================================
+
+Purpose: Show the trust boundaries and distinct authentication
+mechanisms used by the integrations.
+
+Primary question: Which system authenticates to which other system,
+using which credential, and for what purpose?
+
+Required elements: - GitHub Actions Submission Workflow. - Dispatcher
+Submission API. - Submission Bearer Token. - GitHub Webhook. -
+Dispatcher Webhook Receiver / Execution Tracking. - GitHub Webhook
+Secret. - Dispatcher GitHub Integration. - GitHub API. - Dispatcher
+GitHub API Credential. - Dispatcher Telemetry Client. - UOP API. -
+Dispatcher-to-UOP Service Credentials. - Infrastructure Administrator. -
+Researcher. - GitHub repository/organization scope as applicable.
+
+Required trust relationships: A. GitHub Actions -> Dispatcher Submission
+API: - HTTPS. - Bearer token. - Token is a GitHub Actions secret. -
+Dispatcher validates the token.
+
+B. GitHub -> Dispatcher webhook endpoint: - HMAC signature. - Header
+X-Hub-Signature-256. - Dispatcher verifies the signature using the
+webhook secret. - Webhook secret is not the submission token.
+
+C. Dispatcher -> GitHub API: - Fine-grained GitHub API credential
+(current recommendation). - Restricted repository and permissions. -
+Used for workflow dispatch, Checks, and status queries. - Must be
+rotatable.
+
+D. Dispatcher -> UOP API: - Dedicated service credentials. - Not a
+personal researcher account. - Used for telemetry retrieval.
+
+Required relationships: - Credential is assigned to the relevant
+integration/authentication behavior, not to unrelated components. - Each
+trust boundary crossing has the corresponding authentication
+mechanism. - The Dispatcher is the consumer of GitHub API and UOP API. -
+GitHub Actions is the caller of the Submission API. - GitHub is the
+sender of execution webhooks.
+
+Visual arrangement: - Show GitHub, Dispatcher, and UOP as separate trust
+zones. - Place each credential next to the integration it protects. -
+Use four distinct labelled paths. - Avoid connecting all credentials to
+a generic “Security” box. - Keep the diagram focused on system-to-system
+authentication, not every user authorization rule.
+
+Acceptance checks: - Four credential types are distinct. - Correct
+source and destination for every credential. - Webhook HMAC and
+submission Bearer authentication are not conflated. - UOP service
+credentials are not a personal account. - GitHub API permissions are
+restricted.
+
+======================================================================
+13. VIEW 11 — FAILURE HANDLING, RECOVERY, AND CANCELLATION
+======================================================================
+
+Purpose: Show how the system behaves when an experiment, machine,
+integration, or Dispatcher operation fails, and how cancellation is
+handled.
+
+Primary question: How does the solution remain operationally consistent
+when something goes wrong?
+
+Required failure scenarios: A. Experiment script failure: - Runner
+executes script. - Script exits with failure. - Child workflow fails. -
+GitHub reports failure. - Dispatcher records FAILED. - Researcher
+receives GitHub notification/status.
+
+B. Machine/infrastructure failure: - UOP Agent/UOP reports unhealthy or
+unavailable machine where telemetry supports it. - Dispatcher detects
+the machine is unsuitable. - Scheduler avoids new assignments to that
+machine. - Existing execution may be interrupted or become uncertain. -
+Dispatcher waits or selects another machine. - Must not launch a
+duplicate execution while the first execution may still be active.
+
+C. No available capacity: - Scheduler cannot find a suitable machine. -
+Experiment remains queued. - GitHub Check is updated with queue position
+and estimated waiting time. - ETA is explicitly an estimate, not a
+guarantee.
+
+D. Missed webhook: - GitHub event is not received or processed. -
+Dispatcher polling/reconciliation queries GitHub API. - Execution
+Tracking reconciles external workflow state with internal experiment
+state. - Processing is idempotent.
+
+E. Dispatcher restart: - Dispatcher reloads queue, statuses, and
+reservations from SQLite. - Reconciles potentially in-flight workflows
+with GitHub. - Restores safe scheduling behavior. - Does not assume
+in-memory state survived.
+
+F. Cancellation: - Researcher may cancel their own experiment. -
+Infrastructure Administrator may cancel any experiment. - TO_DECIDE /
+QUEUED: remove pending work from queue. - SCHEDULED: release reservation
+and cancel dispatched workflow where applicable. - RUNNING: attempt
+workflow cancellation and process termination. - Mark CANCELLED
+according to the defined confirmation/state policy.
+
+Required elements: - Researcher. - Infrastructure Administrator. -
+Dispatcher Administration API. - Queue Management. - Scheduler. -
+Execution Tracking. - Dispatcher SQLite. - GitHub API. - GitHub
+webhook. - Self-hosted runner. - Research Machine. - UOP telemetry. -
+GitHub Checks. - FAILED, CANCELLED, QUEUED, RUNNING and other relevant
+experiment states.
+
+Required relationships: - Failure event triggers Execution Tracking or
+relevant recovery behavior. - Execution Tracking updates Queue
+Management. - Queue Management persists state changes to SQLite. -
+Scheduler consumes machine availability/health and avoids unsuitable
+machines. - Dispatcher GitHub Integration reconciles with GitHub. -
+Administration API initiates authorized cancellation. - Queue Management
+releases reservations when cancellation rules require it. - GitHub API
+is used to cancel a workflow where possible. - GitHub Check reflects
+updated state.
+
+Visual arrangement: - Use separate scenario groupings or a structured
+flow with clear branches. - Separate experiment failure from
+infrastructure failure. - Separate webhook recovery from machine
+recovery. - Show cancellation as an authorized control path. - Highlight
+the duplicate-execution prevention rule. - Do not imply that every
+infrastructure failure can be automatically repaired.
+
+Acceptance checks: - All required scenarios are covered. - SQLite
+recovery is shown. - Webhook idempotency and polling reconciliation are
+shown. - Cancellation differs by experiment state. - Duplicate execution
+prevention is explicit. - No full HA architecture is implied.
+
+======================================================================
+14. VIEW 12 — BUSINESS CAPABILITIES, REQUIREMENTS, AND OUTCOMES
+======================================================================
+
+Purpose: Connect business goals to the capabilities and requirements the
+solution must realize.
+
+Primary question: Which capabilities and requirements are needed to
+achieve the business outcomes?
+
+Required goals: - Automated Experiment Scheduling. - Infrastructure
+Observability. - Efficient Shared Resource Utilization. - Reduced
+Experiment Waiting Time. - Infrastructure Health Visibility. -
+Operational Resilience.
+
+Required capabilities: - Experiment Submission. - Experiment Queue
+Management. - Resource-aware Scheduling. - Machine Reservation. -
+Experiment Execution Tracking. - Infrastructure Telemetry Collection. -
+Infrastructure Health Monitoring. - Administrative Control. -
+GitHub-based Researcher Feedback. - Failure Recovery and Reconciliation.
+
+Required requirements/constraints: - Durable experiment queue. -
+Transactional machine reservations. - Exact commit checkout. -
+Telemetry-based machine suitability. - GitHub workflow dispatch. -
+GitHub execution tracking. - GitHub Check status updates. - Separate
+experiment and workflow status. - Idempotent webhook handling. -
+Recovery after Dispatcher restart. - Authorized cancellation. - No
+duplicate execution during recovery. - Minimal changes to existing
+UOP. - No researcher-facing dashboard. - Separate Dispatcher and UOP
+persistence. - Operational resource protection on the management host.
+
+Required relationships: - Goals are served by or realized through
+capabilities as appropriate. - Capabilities are realized by the relevant
+application components and behaviors. - Requirements constrain or
+influence the architecture elements that satisfy them. - Operational
+resilience is supported by durable state, idempotent events,
+reconciliation, and safe recovery. - Observability capability is
+realized by UOP, not by Dispatcher. - Scheduling capability is realized
+by Dispatcher and its GitHub/UOP integrations.
+
+Visual arrangement: - Goals at the top. - Capabilities in the middle. -
+Requirements/constraints below or alongside the capabilities. -
+Application components may be shown in a secondary layer or a separate
+view. - Use explicit realization/influence relationships, not generic
+lines. - Keep the two primary goals equally prominent.
+
+Acceptance checks: - Each goal is connected to one or more
+capabilities. - Each capability has a defensible realization or
+implementation mapping. - UOP observability is not assigned to
+Dispatcher. - Scheduling and queue ownership are assigned to
+Dispatcher. - Requirements constrain the appropriate
+components/processes.
+
+======================================================================
+15. VIEW 13 — MIGRATION AND TRANSITION
+======================================================================
+
+Purpose: Show how the group moves from manual experiment execution to
+the automated scheduling solution without introducing duplicate runs or
+unnecessary migration scope.
+
+Primary question: What changes during transition, what remains, and how
+is cutover/rollback performed?
+
+Required elements: - Existing Manual Experiment Execution. - Existing
+GitHub repositories/workflows (where applicable). - Existing UOP. - New
+Dispatcher. - New submission workflow. - Self-hosted GitHub Runners on
+all research machines. - UOP Agents on all research machines. -
+Infrastructure Administrator. - New empty Dispatcher queue. - Manual
+cutover decision. - Rollback path. - Existing manual execution process
+as fallback.
+
+Required transition stages: 1. Existing manual execution remains
+available. 2. Deploy the complete Dispatcher. 3. Configure the machine
+pool and mapping. 4. Install/enable self-hosted runners on all machines.
+5. Verify UOP Agent telemetry and Dispatcher access to UOP API. 6.
+Configure GitHub Actions submission workflows and secrets. 7. Start with
+a new empty Dispatcher queue. 8. Administrator manually activates the
+new workflow path. 9. During transition, prevent the same experiment
+from running through both manual and automated paths. 10. Observe
+operation and validate scheduling behavior. 11. If rollback is required,
+disable new workflows, return to manual execution, roll back
+applications if necessary, preserve/restore SQLite, and safely resolve
+in-flight work.
+
+Constraints: - Do not import ClearML or historical experiment data. - Do
+not migrate UOP wholesale. - Do not require a researcher dashboard. - Do
+not assume a mandatory repository-by-repository cutover policy; it is
+only a possible operational approach. - Do not imply full HA or a
+zero-downtime multi-region migration.
+
+Required relationships: - Existing manual process is the baseline. - New
+Dispatcher and workflows replace the manual scheduling/execution
+coordination path after cutover. - UOP remains in operation before,
+during, and after migration. - Infrastructure Administrator performs
+manual cutover. - Rollback returns to the manual path. - Duplicate-run
+prevention constrains the transition.
+
+Visual arrangement: - Use a left-to-right timeline or plateau-style
+transition view. - Show the existing state, transition activities,
+target state, and rollback path. - Keep UOP continuous across the
+transition. - Make the manual fallback visible. - Show the empty queue
+as an explicit initial condition.
+
+Acceptance checks: - Migration is incremental and operationally
+realistic. - UOP is not replaced. - Historical experiment import is not
+shown. - Manual cutover is explicit. - Rollback includes handling
+in-flight work and SQLite state. - Duplicate execution is addressed.
+
+======================================================================
+16. VIEW 14 — OPERATIONAL RESPONSIBILITIES AND ADMINISTRATION
+======================================================================
+
+Purpose: Clarify who operates the solution and which administrative
+responsibilities are supported by the Dispatcher and UOP.
+
+Primary question: Who is responsible for operating the system, and which
+application supports each responsibility?
+
+Required actors/roles: - Infrastructure Administrator. - Infrastructure
+Operator role. - Researcher. - Research Team.
+
+Required application elements: - UOP. - Dispatcher Administration API. -
+Dispatcher Queue Management. - Dispatcher Scheduler. - GitHub. - GitHub
+Checks / workflow status.
+
+Responsibilities: Infrastructure Administrator: - Manages the research
+machine pool. - Uses UOP to inspect infrastructure health and
+utilization. - Maintains machine mappings/configuration. - Manages
+operational availability. - Can cancel any experiment. - Manually
+activates the new workflow path during cutover. - Uses Dispatcher
+administrative operations where required.
+
+Researcher: - Submits experiments by pushing to GitHub. - Tracks
+execution in GitHub. - May cancel their own experiments. - Does not
+require a new dashboard.
+
+UOP: - Provides infrastructure observations and health visibility. -
+Does not administer the experiment queue.
+
+Dispatcher: - Provides administrative API operations for
+experiment/queue control. - Owns queue state, reservations, and
+scheduling. - Does not replace UOP’s observability interface.
+
+GitHub: - Provides researcher-facing workflow and check status. - Sends
+notifications. - Does not own Dispatcher queue state.
+
+Required relationships: - Infrastructure Administrator is assigned the
+Infrastructure Operator role. - Administrator uses UOP for monitoring. -
+Administrator uses Dispatcher Administration API for permitted
+administrative actions. - Researcher uses GitHub to submit and track
+work. - Researcher may initiate cancellation of their own experiment
+through the supported GitHub/Dispatcher path. - Administrator can cancel
+any experiment through the administrative path. - Dispatcher updates
+GitHub Checks to provide status.
+
+Visual arrangement: - Actors/roles on the left. - Responsibilities or
+business behavior in the center. - Supporting applications on the
+right. - Draw separate paths for monitoring and experiment
+administration. - Do not imply that UOP is the experiment administration
+interface. - Do not invent a full web-based admin console.
+
+Acceptance checks: - Administrator is one actor with both infrastructure
+and team-level responsibility. - Infrastructure Operator is a role, not
+an additional person. - Researcher interacts primarily with GitHub. -
+UOP is used for observability. - Dispatcher Administration API is the
+administrative integration point.
+
+======================================================================
+17. VIEW 15 — DATA OWNERSHIP AND PERSISTENCE
+======================================================================
+
+Purpose: Make ownership of persistent data explicit and prevent
+accidental mixing of UOP telemetry with Dispatcher scheduling state.
+
+Primary question: Which application owns each category of persistent
+information, and which components read or write it?
+
+Required data concepts: Dispatcher-owned: - Experiment Submission. -
+Experiment Metadata. - Experiment Status. - Queue Position/Ordering. -
+Machine Reservation. - Scheduling/dispatch correlation data. -
+Recovery/reconciliation state needed for safe operation.
+
+UOP-owned: - Monitor/Machine identity as represented in UOP. -
+Infrastructure Observations. - Telemetry history. - Monitor
+health/status data. - Any additional UOP data only if verified in the
+repository.
+
+Required storage: - Dispatcher SQLite Database. - UOP PostgreSQL
+Database.
+
+Required components: - Queue Management. - Scheduler. - Execution
+Tracking. - Telemetry Client. - UOP API/backend. - UOP persistence
+behavior.
+
+Required relationships: - Queue Management creates/updates
+Dispatcher-owned experiment and reservation data in SQLite. - Scheduler
+reads queue/reservation state through Queue Management. - Execution
+Tracking updates experiment status through Queue Management. - Telemetry
+Client reads UOP data through UOP API. - UOP persistence behavior writes
+UOP-owned observations and monitor data to PostgreSQL. - Dispatcher does
+not directly own or write UOP PostgreSQL data. - UOP does not store
+Dispatcher queue or reservation state.
+
+Visual arrangement: - Two clearly separated ownership zones. -
+Dispatcher components and SQLite on one side. - UOP components and
+PostgreSQL on the other. - Show the API boundary between them. - Label
+data ownership. - Do not draw a direct Dispatcher-to-UOP-PostgreSQL
+connection.
+
+Acceptance checks: - Exactly one authoritative owner for each data
+category. - Dispatcher SQLite and UOP PostgreSQL are distinct. -
+Telemetry is accessed through UOP API. - No cross-database direct access
+is implied. - Queue and reservation state remain inside Dispatcher.
+
+======================================================================
+18. VIEW 16 — END-TO-END OPERATING MODEL
+======================================================================
+
+Purpose: Provide one high-level but connected view that ties together
+the two business outcomes, the people, the systems, the machine pool,
+and the principal information flows.
+
+Primary question: How does the complete operating model work as one
+coherent system?
+
+Required elements: - Research Team. - Researcher. - Infrastructure
+Administrator / Infrastructure Operator. - GitHub. - Dispatcher. -
+UOP. - Dispatcher SQLite. - UOP PostgreSQL. - Management Host. -
+Research Machine Pool. - Self-hosted GitHub Runners. - UOP Agents. -
+Automated Experiment Scheduling goal. - Infrastructure Observability
+goal.
+
+Required flows: - Researcher -> GitHub push. - GitHub Actions ->
+Dispatcher submission. - Dispatcher -> UOP telemetry query. - UOP Agents
+-> UOP observations. - Dispatcher -> GitHub child workflow dispatch. -
+GitHub -> self-hosted runner execution. - Runner -> experiment
+execution. - GitHub -> Dispatcher workflow event. - Dispatcher -> GitHub
+Checks. - GitHub -> Researcher status/notification. - Administrator ->
+UOP monitoring. - Dispatcher state -> SQLite. - UOP observations ->
+PostgreSQL.
+
+Visual arrangement: - This is an overview, not a detailed component
+diagram. - Show only the most important elements and flows. - Keep the
+two major outcomes visible. - Use separate visual paths for
+submission/execution and observability. - Show the Dispatcher as the
+scheduling control plane. - Show UOP as the observability plane. - Show
+GitHub as the repository, workflow execution coordination, and
+researcher feedback platform. - Show the machine pool as the physical
+execution environment. - Avoid cluttering this view with every internal
+component or credential.
+
+Acceptance checks: - A reader can understand the complete solution in
+under a minute. - Scheduling and observability are both represented. -
+The Dispatcher and UOP responsibilities are distinct. - The physical
+execution path is visible. - Researcher feedback path is visible. -
+Persistence ownership is clear.
+
+======================================================================
+19. CROSS-VIEW CONSISTENCY MATRIX
+======================================================================
+
+The same facts must remain consistent in every view.
+
+Fact: Dispatcher owns experiment queue and status. Must appear
+consistently in: - Ecosystem Context. - Dispatcher Application
+Structure. - Application Cooperation. - Resource-aware Scheduling. -
+Experiment Lifecycle. - Failure/Recovery. - Data Ownership. - End-to-End
+Operating Model.
+
+Fact: UOP owns infrastructure observations and telemetry. Must appear
+consistently in: - Ecosystem Context. - Application Cooperation. - UOP
+Internal Structure. - Deployment. - Resource-aware Scheduling. - Data
+Ownership. - End-to-End Operating Model.
+
+Fact: GitHub is the researcher interaction channel. Must appear
+consistently in: - Business Context. - Ecosystem Context. -
+Submission/Execution Process. - Application Cooperation. - Security. -
+Operational Responsibilities. - End-to-End Operating Model.
+
+Fact: Dispatcher chooses machine; GitHub executes workflow on selected
+runner. Must appear consistently in: - Ecosystem Context. -
+Submission/Execution Process. - Dispatcher Structure. - Application
+Cooperation. - Deployment. - Resource-aware Scheduling. - End-to-End
+Operating Model.
+
+Fact: Submission HTTP POST is not a GitHub webhook. Must appear
+consistently in: - Submission/Execution Process. - Application
+Cooperation. - Security.
+
+Fact: GitHub workflow webhook is inbound to Dispatcher. Must appear
+consistently in: - Application Cooperation. - Experiment Lifecycle. -
+Failure/Recovery. - Security.
+
+Fact: experiment status differs from GitHub workflow status. Must appear
+consistently in: - Dispatcher Structure. - Application Cooperation. -
+Experiment Lifecycle. - Failure/Recovery. - Data Ownership.
+
+Fact: Dispatcher and UOP use separate persistence. Must appear
+consistently in: - Dispatcher Structure. - UOP Internal Structure. -
+Deployment. - Data Ownership.
+
+Fact: no researcher-facing dashboard. Must appear consistently in: -
+Business Context. - Ecosystem Context. - Operational Responsibilities. -
+Migration.
+
+Fact: management host also runs experiments. Must appear consistently
+in: - Deployment. - Resource-aware Scheduling. - Failure/Recovery where
+relevant.
+
+======================================================================
+20. MODEL VALIDATION CHECKLIST
+======================================================================
+
+Before accepting a generated ArchiMate model, validate all of the
+following.
+
+20.1 Model-level integrity - Every element has a unique identifier. -
+Every relationship has a unique identifier. - Every relationship source
+and target refers to an existing element. - Every diagram object refers
+to an existing model element. - Every diagram connection refers to an
+existing relationship. - Every diagram connection source and target
+refers to an existing diagram object. - No duplicate model elements were
+created to represent the same concept. - No dangling references exist. -
+No unsupported XML features or invalid Archi metamodel constructs
+exist. - The file opens in the target Archi version without import
+errors.
+
+20.2 View-level integrity For every view: - The title matches the view
+purpose. - The view contains all required elements. - The view contains
+all required relationships. - No critical element is isolated
+accidentally. - No required relationship is present only in the model
+but absent from the diagram. - All connection endpoints are correct. -
+Relationship direction is correct. - Labels are readable. - Lines do not
+terminate near an element without connecting to it. - The layout makes
+the intended flow or hierarchy obvious. - The view does not contain
+irrelevant elements. - The view is not a trivial row of disconnected
+boxes.
+
+20.3 Semantic integrity - Composition is not used as a generic
+“connected to” relationship. - Assignment is used only for actual
+responsibility/performance relationships. - Serving and access
+directions are correct. - Flow and triggering are not confused. -
+Realization is used for implementation/realization relationships. -
+Association is not used to conceal uncertainty. - Data objects are
+connected to the behavior that reads or writes them. - Application
+services are connected to their consumers/providers. - Technology nodes
+are connected to the artifacts/runtime components deployed on them.
+
+20.4 Coverage - Every important model element appears in at least one
+meaningful view. - Every important relationship appears in at least one
+meaningful view. - Each view has a clear purpose and does not merely
+repeat another view. - Cross-view reuse uses the same canonical model
+elements. - Every major integration path is visible in at least one
+view. - Both business goals are covered by capabilities and architecture
+elements.
+
+20.5 Content accuracy - No unapproved technology has been added. - No
+unsupported UOP internals have been invented. - No fixed scheduling
+thresholds have been fabricated. - No full HA architecture has been
+implied. - No researcher dashboard has been introduced. - No
+notification service has been introduced. - No extra queue, broker,
+cache, or executor has been introduced. - No experiment queue ownership
+has been assigned to GitHub or UOP. - No telemetry ownership has been
+assigned to Dispatcher. - No duplicate execution is permitted by the
+recovery model.
+
+======================================================================
+21. OPEN ITEMS THAT MUST REMAIN EXPLICIT
+======================================================================
+
+The following points are not fully specified and must not be silently
+invented:
+
+-   Exact UOP internal component/service names and API endpoints: verify
+    against the actual UOP repository.
+-   Exact telemetry fields and freshness guarantees available from UOP.
+-   Exact machine resource model and scheduling score.
+-   Exact CPU/RAM/GPU safety thresholds.
+-   Exact GitHub API permissions and repository scope.
+-   Exact workflow webhook event types subscribed to.
+-   Exact retry policy and backoff.
+-   Exact cancellation confirmation semantics for an already-running
+    process.
+-   Exact process termination mechanism on self-hosted runners.
+-   Exact behavior when a machine fails while a workflow is RUNNING.
+-   Exact database schema for Dispatcher SQLite.
+-   Exact authentication/authorization model for the Administration API.
+-   Exact deployment resource limits on the management host.
+-   Exact Python version after compatibility verification.
+-   Exact number and hardware configuration of research machines.
+-   Whether ETA is computed and by which estimation method.
+-   Whether queue fairness includes per-researcher quotas or another
+    policy.
+-   Whether administrative operations require a UI or can be performed
+    through API/CLI; do not assume a dashboard.
+
+Where an open item affects a view, show the concept at the appropriate
+abstraction level and add a note that the detail is unresolved.
+
+======================================================================
+22. FINAL ACCEPTANCE CRITERIA
+======================================================================
+
+The ArchiMate model is complete only when:
+
+1.  All views described in this document exist, or any deliberate
+    omission is documented with a reason.
+2.  Each view has a meaningful and sufficiently detailed diagram.
+3.  Every required element is present in the relevant view.
+4.  Every required relationship is represented by a correctly connected
+    diagram connection.
+5.  There are no accidental isolated boxes.
+6.  The same canonical elements are reused across views.
+7.  All relationship directions and semantics are correct.
+8.  The Dispatcher/UOP/GitHub boundaries are unambiguous.
+9.  The two business goals are represented equally.
+10. The full submission-to-execution process is understandable.
+11. The scheduling decision and reservation mechanism are
+    understandable.
+12. The experiment lifecycle and failure/recovery paths are
+    understandable.
+13. Deployment and persistence ownership are correct.
+14. The UOP internals are verified against the real repository.
+15. The native Archi .archimate file opens successfully in Archi.
+16. The visual rendering of every view has been inspected in Archi, not
+    merely validated as XML.
+17. The model contains no unsupported components or invented
+    implementation details.
+
+END OF SPECIFICATION
