@@ -16,6 +16,10 @@ This directory contains Gane–Sarson Data Flow Diagrams for the target Experime
 - `DFD-04-resource-assessment.svg` / `.png` — resource assessment preview.
 - `DFD-05-scheduling-reservation.drawio` — editable Level 1 scheduling and reservation decomposition.
 - `DFD-05-scheduling-reservation.svg` / `.png` — scheduling and reservation preview.
+- `DFD-06-dispatch-tracking.drawio` — editable Level 1 dispatch and execution tracking decomposition.
+- `DFD-06-dispatch-tracking.svg` / `.png` — dispatch and execution tracking preview.
+- `DFD-07-status-administration.drawio` — editable Level 1 status and administration decomposition.
+- `DFD-07-status-administration.svg` / `.png` — status and administration preview.
 
 ## Viewing and export
 
