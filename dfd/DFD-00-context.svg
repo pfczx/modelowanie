@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="950" viewBox="0 0 1600 950" role="img" aria-labelledby="title desc">
+  <title id="title">DFD-00 — Experiment Scheduling Platform Context</title>
+  <desc id="desc">Gane-Sarson context diagram with one central platform process and five external entities: Researcher, Infrastructure Administrator, GitHub, UOP, and Research Machine with Self-hosted Runner.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font: 700 28px Arial, sans-serif; fill: #0f172a; }
+      .subtitle { font: 16px Arial, sans-serif; fill: #475569; }
+      .entity { fill: #ffffff; stroke: #334155; stroke-width: 2; }
+      .entity-id { font: 700 15px Arial, sans-serif; fill: #475569; }
+      .entity-name { font: 700 19px Arial, sans-serif; fill: #0f172a; }
+      .process { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 3; }
+      .process-header { fill: #bfdbfe; stroke: #1d4ed8; stroke-width: 3; }
+      .process-id { font: 700 19px Arial, sans-serif; fill: #1e3a8a; }
+      .process-name { font: 700 25px Arial, sans-serif; fill: #172554; }
+      .process-note { font: 16px Arial, sans-serif; fill: #1e3a8a; }
+      .flow { fill: none; stroke: #334155; stroke-width: 2; marker-end: url(#arrow); }
+      .flow-label-bg { fill: #f8fafc; opacity: 0.96; }
+      .flow-label { font: 14px Arial, sans-serif; fill: #0f172a; text-anchor: middle; }
+      .legend { font: 13px Arial, sans-serif; fill: #64748b; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1600" height="950"/>
+  <text class="title" x="60" y="58">DFD-00 — Experiment Scheduling Platform Context</text>
+  <text class="subtitle" x="60" y="88">Gane–Sarson context diagram · target architecture</text>
+
+  <!-- External entities -->
+  <g id="e1-researcher">
+    <rect class="entity" x="70" y="170" width="290" height="110" rx="2"/>
+    <text class="entity-id" x="95" y="205">E1</text>
+    <text class="entity-name" x="215" y="238" text-anchor="middle">Researcher</text>
+  </g>
+  <g id="e2-administrator">
+    <rect class="entity" x="70" y="650" width="290" height="120" rx="2"/>
+    <text class="entity-id" x="95" y="685">E2</text>
+    <text class="entity-name" x="215" y="718" text-anchor="middle">Infrastructure</text>
+    <text class="entity-name" x="215" y="744" text-anchor="middle">Administrator</text>
+  </g>
+  <g id="e3-github">
+    <rect class="entity" x="1240" y="130" width="290" height="110" rx="2"/>
+    <text class="entity-id" x="1265" y="165">E3</text>
+    <text class="entity-name" x="1385" y="198" text-anchor="middle">GitHub</text>
+  </g>
+  <g id="e4-uop">
+    <rect class="entity" x="1240" y="390" width="290" height="110" rx="2"/>
+    <text class="entity-id" x="1265" y="425">E4</text>
+    <text class="entity-name" x="1385" y="458" text-anchor="middle">UOP</text>
+  </g>
+  <g id="e5-machine">
+    <rect class="entity" x="1240" y="660" width="290" height="130" rx="2"/>
+    <text class="entity-id" x="1265" y="695">E5</text>
+    <text class="entity-name" x="1385" y="727" text-anchor="middle">Research Machine /</text>
+    <text class="entity-name" x="1385" y="753" text-anchor="middle">Self-hosted Runner</text>
+  </g>
+
+  <!-- Single context process -->
+  <g id="p0-platform">
+    <rect class="process" x="545" y="305" width="500" height="320" rx="28"/>
+    <path class="process-header" d="M573 305 H1017 A28 28 0 0 1 1045 333 V385 H545 V333 A28 28 0 0 1 573 305 Z"/>
+    <text class="process-id" x="575" y="355">0</text>
+    <text class="process-name" x="795" y="437" text-anchor="middle">Experiment Scheduling</text>
+    <text class="process-name" x="795" y="470" text-anchor="middle">Platform</text>
+    <text class="process-note" x="795" y="525" text-anchor="middle">Dispatcher-owned queue, scheduling,</text>
+    <text class="process-note" x="795" y="550" text-anchor="middle">reservations and experiment lifecycle</text>
+  </g>
+
+  <!-- Researcher flows -->
+  <path class="flow" d="M360 205 H455 V350 H545"/>
+  <rect class="flow-label-bg" x="360" y="292" width="190" height="42" rx="4"/>
+  <text class="flow-label" x="455" y="309">Repository push, metadata</text>
+  <text class="flow-label" x="455" y="328">and cancellation request</text>
+  <path class="flow" d="M545 410 H430 V255 H360"/>
+  <rect class="flow-label-bg" x="365" y="365" width="175" height="42" rx="4"/>
+  <text class="flow-label" x="452" y="382">Acknowledgement, status,</text>
+  <text class="flow-label" x="452" y="401">queue and result via GitHub</text>
+
+  <!-- Administrator flows -->
+  <path class="flow" d="M360 690 H455 V565 H545"/>
+  <rect class="flow-label-bg" x="365" y="625" width="180" height="42" rx="4"/>
+  <text class="flow-label" x="455" y="642">Administrative and</text>
+  <text class="flow-label" x="455" y="661">operational requests</text>
+  <path class="flow" d="M545 600 H500 V745 H360"/>
+  <rect class="flow-label-bg" x="372" y="696" width="170" height="42" rx="4"/>
+  <text class="flow-label" x="457" y="713">Queue, assignments and</text>
+  <text class="flow-label" x="457" y="732">operation results</text>
+
+  <!-- GitHub flows -->
+  <path class="flow" d="M1240 165 H1135 V345 H1045"/>
+  <rect class="flow-label-bg" x="1048" y="257" width="205" height="58" rx="4"/>
+  <text class="flow-label" x="1150" y="274">Submission POST, signed webhooks,</text>
+  <text class="flow-label" x="1150" y="293">runner, workflow and job facts</text>
+  <path class="flow" d="M1045 405 H1185 V215 H1240"/>
+  <rect class="flow-label-bg" x="1052" y="354" width="205" height="42" rx="4"/>
+  <text class="flow-label" x="1154" y="371">Workflow dispatch, queries,</text>
+  <text class="flow-label" x="1154" y="390">Checks and cancellation</text>
+
+  <!-- UOP flows -->
+  <path class="flow" d="M1240 420 H1135 V455 H1045"/>
+  <rect class="flow-label-bg" x="1060" y="412" width="180" height="38" rx="4"/>
+  <text class="flow-label" x="1150" y="436">Monitor inventory and telemetry</text>
+  <path class="flow" d="M1045 500 H1175 V475 H1240"/>
+  <rect class="flow-label-bg" x="1060" y="490" width="175" height="38" rx="4"/>
+  <text class="flow-label" x="1148" y="514">Telemetry queries and filters</text>
+
+  <!-- Research machine flows -->
+  <path class="flow" d="M1240 695 H1140 V545 H1045"/>
+  <rect class="flow-label-bg" x="1050" y="610" width="205" height="58" rx="4"/>
+  <text class="flow-label" x="1152" y="627">Execution status, logs and results</text>
+  <text class="flow-label" x="1152" y="646">via GitHub; telemetry via UOP</text>
+  <path class="flow" d="M1045 580 H1185 V755 H1240"/>
+  <rect class="flow-label-bg" x="1050" y="697" width="205" height="58" rx="4"/>
+  <text class="flow-label" x="1152" y="714">Job, commit SHA and execution</text>
+  <text class="flow-label" x="1152" y="733">parameters via GitHub Actions</text>
+
+  <text class="legend" x="60" y="900">Scope note: indirect channels are labelled explicitly; normal experiment execution has no direct Dispatcher-to-machine command channel.</text>
+</svg>

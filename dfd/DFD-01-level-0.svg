@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="1400" viewBox="0 0 2200 1400" role="img" aria-labelledby="title desc">
+  <title id="title">DFD-01 — Platform Level 0 Decomposition</title>
+  <desc id="desc">Gane-Sarson level zero DFD showing six platform processes, five external entities, Dispatcher SQLite, and externally owned UOP and GitHub data stores.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker>
+    <marker id="arrow-ext" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f766e"/></marker>
+    <style>
+      .bg{fill:#f8fafc}.title{font:700 30px Arial,sans-serif;fill:#0f172a}.subtitle{font:16px Arial,sans-serif;fill:#475569}
+      .entity{fill:#fff;stroke:#334155;stroke-width:2}.entity-id{font:700 15px Arial,sans-serif;fill:#475569}.entity-name{font:700 18px Arial,sans-serif;fill:#0f172a}
+      .process{fill:#dbeafe;stroke:#1d4ed8;stroke-width:2.5}.band{fill:#bfdbfe;stroke:#1d4ed8;stroke-width:2.5}.process-id{font:700 15px Arial,sans-serif;fill:#1e3a8a}.process-name{font:700 18px Arial,sans-serif;fill:#172554}
+      .store{fill:#fef3c7;stroke:#a16207;stroke-width:2.5}.store-id{font:700 15px Arial,sans-serif;fill:#78350f}.store-name{font:700 16px Arial,sans-serif;fill:#451a03}
+      .owner{fill:none;stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:8 6}.owner-label{font:13px Arial,sans-serif;fill:#64748b}
+      .flow{fill:none;stroke:#334155;stroke-width:1.8;marker-end:url(#arrow)}.external{stroke:#0f766e;marker-end:url(#arrow-ext)}
+      .label-bg{fill:#f8fafc;opacity:.97}.label{font:13px Arial,sans-serif;fill:#0f172a;text-anchor:middle}.note{font:13px Arial,sans-serif;fill:#64748b}
+    </style>
+  </defs>
+  <rect class="bg" width="2200" height="1400"/>
+  <text class="title" x="55" y="55">DFD-01 — Platform Level 0 Decomposition</text>
+  <text class="subtitle" x="55" y="84">Gane–Sarson · Dispatcher processes and external data ownership boundaries</text>
+
+  <!-- External entities -->
+  <g><rect class="entity" x="40" y="160" width="250" height="90"/><text class="entity-id" x="60" y="192">E1</text><text class="entity-name" x="165" y="220" text-anchor="middle">Researcher</text></g>
+  <g><rect class="entity" x="40" y="1000" width="250" height="110"/><text class="entity-id" x="60" y="1032">E2</text><text class="entity-name" x="165" y="1060" text-anchor="middle">Infrastructure</text><text class="entity-name" x="165" y="1085" text-anchor="middle">Administrator</text></g>
+  <rect class="owner" x="1895" y="105" width="280" height="390" rx="12"/>
+  <g><rect class="entity" x="1920" y="130" width="230" height="90"/><text class="entity-id" x="1940" y="162">E3</text><text class="entity-name" x="2035" y="190" text-anchor="middle">GitHub</text></g>
+  <g><path class="store" d="M1925 315H2145M1925 315V400M1925 400H2145"/><line class="store" x1="1975" y1="315" x2="1975" y2="400"/><text class="store-id" x="1950" y="363" text-anchor="middle">D3</text><text class="store-name" x="2060" y="350" text-anchor="middle">Repository and</text><text class="store-name" x="2060" y="375" text-anchor="middle">Workflow Data</text></g>
+  <text class="owner-label" x="1910" y="475">GitHub-owned boundary</text>
+  <rect class="owner" x="1895" y="610" width="280" height="335" rx="12"/>
+  <g><rect class="entity" x="1920" y="640" width="230" height="90"/><text class="entity-id" x="1940" y="672">E4</text><text class="entity-name" x="2035" y="700" text-anchor="middle">UOP</text></g>
+  <g><path class="store" d="M1925 815H2145M1925 815V900M1925 900H2145"/><line class="store" x1="1975" y1="815" x2="1975" y2="900"/><text class="store-id" x="1950" y="863" text-anchor="middle">D2</text><text class="store-name" x="2060" y="850" text-anchor="middle">UOP Data Store</text><text class="label" x="2060" y="878">monitor inventory · observations</text></g>
+  <text class="owner-label" x="1910" y="925">UOP-owned boundary</text>
+  <g><rect class="entity" x="1920" y="1080" width="230" height="115"/><text class="entity-id" x="1940" y="1112">E5</text><text class="entity-name" x="2035" y="1140" text-anchor="middle">Research Machine /</text><text class="entity-name" x="2035" y="1166" text-anchor="middle">Self-hosted Runner</text></g>
+
+  <!-- Processes -->
+  <g><rect class="process" x="420" y="130" width="300" height="130" rx="20"/><path class="band" d="M440 130H700A20 20 0 0 1 720 150V174H420V150A20 20 0 0 1 440 130Z"/><text class="process-id" x="442" y="160">1.0</text><text class="process-name" x="570" y="215" text-anchor="middle">Experiment Submission</text></g>
+  <g><rect class="process" x="760" y="360" width="320" height="140" rx="20"/><path class="band" d="M780 360H1060A20 20 0 0 1 1080 380V404H760V380A20 20 0 0 1 780 360Z"/><text class="process-id" x="782" y="390">2.0</text><text class="process-name" x="920" y="447" text-anchor="middle">Queue and Lifecycle</text><text class="process-name" x="920" y="472" text-anchor="middle">Management</text></g>
+  <g><rect class="process" x="1160" y="600" width="290" height="130" rx="20"/><path class="band" d="M1180 600H1430A20 20 0 0 1 1450 620V644H1160V620A20 20 0 0 1 1180 600Z"/><text class="process-id" x="1182" y="630">3.0</text><text class="process-name" x="1305" y="687" text-anchor="middle">Resource Assessment</text></g>
+  <g><rect class="process" x="1160" y="850" width="290" height="130" rx="20"/><path class="band" d="M1180 850H1430A20 20 0 0 1 1450 870V894H1160V870A20 20 0 0 1 1180 850Z"/><text class="process-id" x="1182" y="880">4.0</text><text class="process-name" x="1305" y="936" text-anchor="middle">Scheduling and Reservation</text></g>
+  <g><rect class="process" x="1500" y="360" width="310" height="145" rx="20"/><path class="band" d="M1520 360H1790A20 20 0 0 1 1810 380V404H1500V380A20 20 0 0 1 1520 360Z"/><text class="process-id" x="1522" y="390">5.0</text><text class="process-name" x="1655" y="447" text-anchor="middle">Dispatch and</text><text class="process-name" x="1655" y="472" text-anchor="middle">Execution Tracking</text></g>
+  <g><rect class="process" x="420" y="850" width="300" height="140" rx="20"/><path class="band" d="M440 850H700A20 20 0 0 1 720 870V894H420V870A20 20 0 0 1 440 850Z"/><text class="process-id" x="442" y="880">6.0</text><text class="process-name" x="570" y="937" text-anchor="middle">Status and Administration</text></g>
+
+  <!-- D1 Dispatcher store -->
+  <g><path class="store" d="M760 1130H1090M760 1130V1225M760 1225H1090"/><line class="store" x1="815" y1="1130" x2="815" y2="1225"/><text class="store-id" x="787" y="1184" text-anchor="middle">D1</text><text class="store-name" x="952" y="1170" text-anchor="middle">Dispatcher SQLite</text><text class="label" x="952" y="1197">experiments · lifecycle · reservations · correlations</text></g>
+
+  <!-- Core internal flows -->
+  <path class="flow" d="M650 260V315H850V360"/><rect class="label-bg" x="670" y="292" width="160" height="25" rx="3"/><text class="label" x="750" y="309">Validated submission</text>
+  <path class="flow" d="M1080 430H1120V640H1160"/><rect class="label-bg" x="1020" y="515" width="200" height="42" rx="3"/><text class="label" x="1120" y="532">Queued experiments, requirements</text><text class="label" x="1120" y="550">and active reservations</text>
+  <path class="flow" d="M1305 730V850"/><rect class="label-bg" x="1210" y="765" width="190" height="42" rx="3"/><text class="label" x="1305" y="782">Machine eligibility and</text><text class="label" x="1305" y="800">resource assessment</text>
+  <path class="flow" d="M1160 950H1030V500"/><rect class="label-bg" x="936" y="730" width="188" height="42" rx="3"/><text class="label" x="1030" y="747">Scheduling decision, assignment</text><text class="label" x="1030" y="765">and reservation</text>
+  <path class="flow" d="M1080 390H1500"/><rect class="label-bg" x="1170" y="350" width="240" height="42" rx="3"/><text class="label" x="1290" y="367">Scheduled experiment, runner label,</text><text class="label" x="1290" y="385">commit and execution configuration</text>
+  <path class="flow" d="M1500 475H1080"/><rect class="label-bg" x="1200" y="457" width="180" height="25" rx="3"/><text class="label" x="1290" y="474">Status and workflow correlation</text>
+  <path class="flow" d="M760 455H680V850"/><rect class="label-bg" x="590" y="625" width="180" height="42" rx="3"/><text class="label" x="680" y="642">Status, queue and assignment</text><text class="label" x="680" y="660">information</text>
+  <path class="flow" d="M720 900H740V500H820"/><rect class="label-bg" x="655" y="690" width="180" height="42" rx="3"/><text class="label" x="745" y="707">Authorized cancellation and</text><text class="label" x="745" y="725">administrative updates</text>
+  <path class="flow" d="M720 875H1470V505H1570"/><rect class="label-bg" x="950" y="842" width="190" height="25" rx="3"/><text class="label" x="1045" y="859">Workflow cancellation request</text>
+  <path class="flow" d="M1500 495H1470V815H720V950"/><rect class="label-bg" x="930" y="785" width="220" height="25" rx="3"/><text class="label" x="1040" y="802">Execution and cancellation outcome</text>
+  <path class="flow" d="M1500 505H1475V665H1450"/><rect class="label-bg" x="1410" y="535" width="190" height="42" rx="3"/><text class="label" x="1505" y="552">Runner and workflow/job</text><text class="label" x="1505" y="570">execution facts</text>
+  <path class="flow" d="M850 500V1130"/><rect class="label-bg" x="758" y="1045" width="184" height="42" rx="3"/><text class="label" x="850" y="1062">Experiment records, lifecycle,</text><text class="label" x="850" y="1080">reservations and correlations</text>
+  <path class="flow" d="M1010 1130V500"/><rect class="label-bg" x="925" y="1010" width="170" height="42" rx="3"/><text class="label" x="1010" y="1027">Persisted queue and</text><text class="label" x="1010" y="1045">lifecycle state</text>
+
+  <!-- GitHub boundary flows -->
+  <path class="flow external" d="M1920 155H1710V95H570V130"/><rect class="label-bg" x="1025" y="82" width="250" height="25" rx="3"/><text class="label" x="1150" y="99">Submission metadata and authentication</text>
+  <path class="flow external" d="M720 180H1745V195H1920"/><rect class="label-bg" x="1110" y="166" width="220" height="25" rx="3"/><text class="label" x="1220" y="183">Submission result and Check data</text>
+  <path class="flow external" d="M1810 390H1860V205H1920"/><rect class="label-bg" x="1748" y="272" width="180" height="42" rx="3"/><text class="label" x="1838" y="289">Dispatch, queries, Checks</text><text class="label" x="1838" y="307">and cancellation</text>
+  <path class="flow external" d="M1920 220H1835V460H1810"/><rect class="label-bg" x="1750" y="325" width="170" height="42" rx="3"/><text class="label" x="1835" y="342">Webhooks and workflow, job</text><text class="label" x="1835" y="360">and runner facts</text>
+
+  <!-- UOP boundary flows -->
+  <path class="flow external" d="M1450 630H1815V675H1920"/><rect class="label-bg" x="1585" y="615" width="190" height="25" rx="3"/><text class="label" x="1680" y="632">Telemetry queries and filters</text>
+  <path class="flow external" d="M1920 720H1785V700H1450"/><rect class="label-bg" x="1570" y="688" width="210" height="25" rx="3"/><text class="label" x="1675" y="705">Monitor inventory and telemetry</text>
+
+  <!-- Research machine flows, mediated by GitHub Actions -->
+  <path class="flow external" d="M1740 505H1870V1080H1920"/><rect class="label-bg" x="1762" y="930" width="205" height="42" rx="3"/><text class="label" x="1865" y="947">Job, exact commit and execution</text><text class="label" x="1865" y="965">parameters via GitHub Actions</text>
+  <path class="flow external" d="M1920 1165H1840V495H1810"/><rect class="label-bg" x="1750" y="1010" width="190" height="42" rx="3"/><text class="label" x="1845" y="1027">Execution status, logs and</text><text class="label" x="1845" y="1045">results through GitHub</text>
+
+  <!-- Human-facing flows -->
+  <path class="flow external" d="M290 190H330V885H420"/><rect class="label-bg" x="270" y="510" width="170" height="42" rx="3"/><text class="label" x="355" y="527">Status query and own</text><text class="label" x="355" y="545">cancellation request</text>
+  <path class="flow external" d="M420 950H350V225H290"/><rect class="label-bg" x="275" y="590" width="170" height="42" rx="3"/><text class="label" x="360" y="607">Status, queue, result and</text><text class="label" x="360" y="625">cancellation outcome</text>
+  <path class="flow external" d="M290 1030H360V900H420"/><rect class="label-bg" x="275" y="965" width="155" height="42" rx="3"/><text class="label" x="352" y="982">Administrative and</text><text class="label" x="352" y="1000">operational request</text>
+  <path class="flow external" d="M420 975H385V1080H290"/><rect class="label-bg" x="270" y="1115" width="185" height="42" rx="3"/><text class="label" x="362" y="1132">Queue, assignments and</text><text class="label" x="362" y="1150">administrative operation result</text>
+
+  <text class="note" x="55" y="1335">D2 and D3 are reference-only stores inside external ownership boundaries. Dispatcher accesses them only through UOP and GitHub interfaces.</text>
+  <text class="note" x="55" y="1362">Teal arrows cross a system boundary; dark arrows represent internal platform data flows.</text>
+</svg>

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="950" viewBox="0 0 1700 950" role="img" aria-labelledby="title desc">
+  <title id="title">DFD-02 — Experiment Submission Decomposition</title>
+  <desc id="desc">Gane-Sarson Level 1 decomposition of process 1.0 Experiment Submission.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker>
+    <marker id="arrow-ext" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0f766e"/></marker>
+    <style>
+      .bg{fill:#f8fafc}.title{font:700 28px Arial,sans-serif;fill:#0f172a}.sub{font:16px Arial,sans-serif;fill:#475569}.entity{fill:#fff;stroke:#334155;stroke-width:2}.eid{font:700 14px Arial,sans-serif;fill:#475569}.ename{font:700 18px Arial,sans-serif;fill:#0f172a}.proc{fill:#dbeafe;stroke:#1d4ed8;stroke-width:2.5}.band{fill:#bfdbfe;stroke:#1d4ed8;stroke-width:2.5}.pid{font:700 15px Arial,sans-serif;fill:#1e3a8a}.pname{font:700 17px Arial,sans-serif;fill:#172554}.boundary{fill:#ede9fe;stroke:#6d28d9;stroke-width:2.5}.store{fill:#fef3c7;stroke:#a16207;stroke-width:2.5}.flow{fill:none;stroke:#334155;stroke-width:1.9;marker-end:url(#arrow)}.external{stroke:#0f766e;marker-end:url(#arrow-ext)}.lblbg{fill:#f8fafc;opacity:.97}.lbl{font:13px Arial,sans-serif;fill:#0f172a;text-anchor:middle}.note{font:13px Arial,sans-serif;fill:#64748b}
+    </style>
+  </defs>
+  <rect class="bg" width="1700" height="950"/>
+  <text class="title" x="50" y="52">DFD-02 — Experiment Submission Decomposition</text>
+  <text class="sub" x="50" y="80">Level 1 decomposition of process 1.0 · target architecture</text>
+
+  <g><rect class="entity" x="40" y="390" width="250" height="105"/><text class="eid" x="60" y="422">E3</text><text class="ename" x="165" y="452" text-anchor="middle">GitHub Actions</text><text class="lbl" x="165" y="476">submission workflow</text></g>
+  <g><rect class="proc" x="360" y="355" width="270" height="130" rx="20"/><path class="band" d="M380 355H610A20 20 0 0 1 630 375V398H360V375A20 20 0 0 1 380 355Z"/><text class="pid" x="382" y="385">1.1</text><text class="pname" x="495" y="443" text-anchor="middle">Receive Submission</text></g>
+  <g><rect class="proc" x="700" y="125" width="270" height="130" rx="20"/><path class="band" d="M720 125H950A20 20 0 0 1 970 145V168H700V145A20 20 0 0 1 720 125Z"/><text class="pid" x="722" y="155">1.2</text><text class="pname" x="835" y="213" text-anchor="middle">Authenticate Submission</text></g>
+  <g><rect class="proc" x="700" y="355" width="270" height="130" rx="20"/><path class="band" d="M720 355H950A20 20 0 0 1 970 375V398H700V375A20 20 0 0 1 720 355Z"/><text class="pid" x="722" y="385">1.3</text><text class="pname" x="835" y="443" text-anchor="middle">Validate Metadata</text></g>
+  <g><rect class="proc" x="1040" y="355" width="270" height="130" rx="20"/><path class="band" d="M1060 355H1290A20 20 0 0 1 1310 375V398H1040V375A20 20 0 0 1 1060 355Z"/><text class="pid" x="1062" y="385">1.4</text><text class="pname" x="1175" y="433" text-anchor="middle">Create Experiment</text><text class="pname" x="1175" y="457" text-anchor="middle">Record</text></g>
+  <g><rect class="proc" x="1040" y="655" width="270" height="130" rx="20"/><path class="band" d="M1060 655H1290A20 20 0 0 1 1310 675V698H1040V675A20 20 0 0 1 1060 655Z"/><text class="pid" x="1062" y="685">1.5</text><text class="pname" x="1175" y="743" text-anchor="middle">Return Submission Result</text></g>
+  <g><rect class="boundary" x="1390" y="320" width="260" height="135" rx="20"/><text class="pid" x="1412" y="352">2.0</text><text class="pname" x="1520" y="393" text-anchor="middle">Queue and Lifecycle</text><text class="pname" x="1520" y="417" text-anchor="middle">Management</text></g>
+  <g><path class="store" d="M1390 570H1650M1390 570V660M1390 660H1650"/><line class="store" x1="1440" y1="570" x2="1440" y2="660"/><text class="pid" x="1415" y="620" text-anchor="middle">D1</text><text class="pname" x="1540" y="608" text-anchor="middle">Dispatcher SQLite</text><text class="lbl" x="1540" y="635">experiment record · initial status</text></g>
+
+  <path class="flow external" d="M290 420H360"/><rect class="lblbg" x="280" y="378" width="190" height="38" rx="3"/><text class="lbl" x="375" y="395">Submission metadata and</text><text class="lbl" x="375" y="411">authentication information</text>
+  <path class="flow" d="M495 355V190H700"/><rect class="lblbg" x="495" y="245" width="170" height="25" rx="3"/><text class="lbl" x="580" y="262">Submission credential</text>
+  <path class="flow" d="M700 225H650V335H495V355"/><rect class="lblbg" x="538" y="300" width="180" height="25" rx="3"/><text class="lbl" x="628" y="317">Authentication result</text>
+  <path class="flow" d="M630 440H700"/><rect class="lblbg" x="618" y="398" width="150" height="25" rx="3"/><text class="lbl" x="693" y="415">Accepted submission</text>
+  <path class="flow" d="M970 420H1040"/><rect class="lblbg" x="950" y="378" width="160" height="25" rx="3"/><text class="lbl" x="1030" y="395">Validated metadata</text>
+  <path class="flow" d="M835 485V720H1040"/><rect class="lblbg" x="810" y="570" width="190" height="25" rx="3"/><text class="lbl" x="905" y="587">Validation error details</text>
+  <path class="flow" d="M1310 395H1390"/><rect class="lblbg" x="1280" y="350" width="150" height="38" rx="3"/><text class="lbl" x="1355" y="367">Accepted experiment</text><text class="lbl" x="1355" y="383">record data</text>
+  <path class="flow" d="M1520 455V570"/><rect class="lblbg" x="1435" y="495" width="170" height="38" rx="3"/><text class="lbl" x="1520" y="512">Persist experiment and</text><text class="lbl" x="1520" y="528">status TO_DECIDE</text>
+  <path class="flow" d="M1390 430H1345V470H1310"/><rect class="lblbg" x="1265" y="463" width="150" height="38" rx="3"/><text class="lbl" x="1340" y="480">Experiment identity and</text><text class="lbl" x="1340" y="496">initial lifecycle status</text>
+  <path class="flow" d="M1175 485V655"/><rect class="lblbg" x="1085" y="550" width="180" height="38" rx="3"/><text class="lbl" x="1175" y="567">Acceptance result and</text><text class="lbl" x="1175" y="583">experiment identity</text>
+  <path class="flow external" d="M1040 755H330V470H290"/><rect class="lblbg" x="480" y="735" width="190" height="38" rx="3"/><text class="lbl" x="575" y="752">Submission acknowledgement</text><text class="lbl" x="575" y="768">or rejection details</text>
+  <text class="note" x="50" y="900">Metadata remains implementation-neutral: repository, commit SHA, experiment path, execution configuration, ownership reference and correlation information.</text>
+</svg>

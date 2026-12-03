@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1050" viewBox="0 0 1800 1050" role="img" aria-labelledby="title desc">
+  <title id="title">DFD-03 — Queue and Lifecycle Management Decomposition</title>
+  <desc id="desc">Gane-Sarson Level 1 decomposition of process 2.0 Queue and Lifecycle Management.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker>
+    <marker id="arrow-ext" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0f766e"/></marker>
+    <style>
+      .bg{fill:#f8fafc}.title{font:700 28px Arial,sans-serif;fill:#0f172a}.sub{font:16px Arial,sans-serif;fill:#475569}.boundary{fill:#ede9fe;stroke:#6d28d9;stroke-width:2.5}.bid{font:700 15px Arial,sans-serif;fill:#4c1d95}.bname{font:700 17px Arial,sans-serif;fill:#2e1065}.proc{fill:#dbeafe;stroke:#1d4ed8;stroke-width:2.5}.band{fill:#bfdbfe;stroke:#1d4ed8;stroke-width:2.5}.pid{font:700 15px Arial,sans-serif;fill:#1e3a8a}.pname{font:700 17px Arial,sans-serif;fill:#172554}.store{fill:#fef3c7;stroke:#a16207;stroke-width:2.5}.flow{fill:none;stroke:#334155;stroke-width:1.9;marker-end:url(#arrow)}.external{stroke:#0f766e;marker-end:url(#arrow-ext)}.lblbg{fill:#f8fafc;opacity:.97}.lbl{font:13px Arial,sans-serif;fill:#0f172a;text-anchor:middle}.note{font:13px Arial,sans-serif;fill:#64748b}.status{font:700 13px Arial,sans-serif;fill:#1e3a8a}
+    </style>
+  </defs>
+  <rect class="bg" width="1800" height="1050"/>
+  <text class="title" x="50" y="52">DFD-03 — Queue and Lifecycle Management Decomposition</text>
+  <text class="sub" x="50" y="80">Level 1 decomposition of process 2.0 · Dispatcher-owned state</text>
+
+  <g><rect class="boundary" x="40" y="145" width="250" height="120" rx="18"/><text class="bid" x="62" y="177">1.0</text><text class="bname" x="165" y="220" text-anchor="middle">Experiment Submission</text></g>
+  <g><rect class="boundary" x="40" y="650" width="250" height="120" rx="18"/><text class="bid" x="62" y="682">4.0</text><text class="bname" x="165" y="725" text-anchor="middle">Scheduling and Reservation</text></g>
+  <g><rect class="boundary" x="1480" y="145" width="270" height="120" rx="18"/><text class="bid" x="1502" y="177">6.0</text><text class="bname" x="1615" y="210" text-anchor="middle">Status and</text><text class="bname" x="1615" y="234" text-anchor="middle">Administration</text></g>
+  <g><rect class="boundary" x="1480" y="650" width="270" height="120" rx="18"/><text class="bid" x="1502" y="682">5.0</text><text class="bname" x="1615" y="714" text-anchor="middle">Dispatch and</text><text class="bname" x="1615" y="738" text-anchor="middle">Execution Tracking</text></g>
+
+  <g><rect class="proc" x="350" y="145" width="270" height="130" rx="20"/><path class="band" d="M370 145H600A20 20 0 0 1 620 165V188H350V165A20 20 0 0 1 370 145Z"/><text class="pid" x="372" y="175">2.1</text><text class="pname" x="485" y="233" text-anchor="middle">Register Experiment</text></g>
+  <g><rect class="proc" x="700" y="145" width="270" height="130" rx="20"/><path class="band" d="M720 145H950A20 20 0 0 1 970 165V188H700V165A20 20 0 0 1 720 145Z"/><text class="pid" x="722" y="175">2.2</text><text class="pname" x="835" y="233" text-anchor="middle">Manage Queue</text></g>
+  <g><rect class="proc" x="1080" y="145" width="280" height="130" rx="20"/><path class="band" d="M1100 145H1340A20 20 0 0 1 1360 165V188H1080V165A20 20 0 0 1 1100 145Z"/><text class="pid" x="1102" y="175">2.5</text><text class="pname" x="1220" y="223" text-anchor="middle">Provide Experiment</text><text class="pname" x="1220" y="247" text-anchor="middle">Data</text></g>
+  <g><rect class="proc" x="700" y="440" width="270" height="130" rx="20"/><path class="band" d="M720 440H950A20 20 0 0 1 970 460V483H700V460A20 20 0 0 1 720 440Z"/><text class="pid" x="722" y="470">2.3</text><text class="pname" x="835" y="518" text-anchor="middle">Update Lifecycle</text><text class="pname" x="835" y="542" text-anchor="middle">Status</text></g>
+  <g><rect class="proc" x="1080" y="440" width="280" height="130" rx="20"/><path class="band" d="M1100 440H1340A20 20 0 0 1 1360 460V483H1080V460A20 20 0 0 1 1100 440Z"/><text class="pid" x="1102" y="470">2.4</text><text class="pname" x="1220" y="518" text-anchor="middle">Record Lifecycle</text><text class="pname" x="1220" y="542" text-anchor="middle">History</text></g>
+  <g><path class="store" d="M630 790H1360M630 790V895M630 895H1360"/><line class="store" x1="690" y1="790" x2="690" y2="895"/><text class="pid" x="660" y="848" text-anchor="middle">D1</text><text class="pname" x="1020" y="830" text-anchor="middle">Dispatcher SQLite</text><text class="lbl" x="1020" y="855">experiment records · queue · current status · lifecycle history · reservations · workflow correlation</text></g>
+
+  <path class="flow external" d="M290 205H350"/><rect class="lblbg" x="275" y="164" width="175" height="38" rx="3"/><text class="lbl" x="362" y="181">New validated experiment</text><text class="lbl" x="362" y="197">data</text>
+  <path class="flow" d="M620 205H700"/><rect class="lblbg" x="605" y="164" width="160" height="38" rx="3"/><text class="lbl" x="685" y="181">Experiment identity and</text><text class="lbl" x="685" y="197">queue registration data</text>
+  <path class="flow" d="M485 275V505H700"/><rect class="lblbg" x="475" y="355" width="180" height="38" rx="3"/><text class="lbl" x="565" y="372">Initial lifecycle status</text><text class="lbl" x="565" y="388">TO_DECIDE</text>
+  <path class="flow" d="M970 205H1080"/><rect class="lblbg" x="950" y="164" width="180" height="38" rx="3"/><text class="lbl" x="1040" y="181">Queue membership and</text><text class="lbl" x="1040" y="197">ordering information</text>
+  <path class="flow" d="M970 505H1080"/><rect class="lblbg" x="955" y="464" width="160" height="38" rx="3"/><text class="lbl" x="1035" y="481">Lifecycle event and</text><text class="lbl" x="1035" y="497">current status</text>
+
+  <path class="flow external" d="M290 710H650V530H700"/><rect class="lblbg" x="340" y="675" width="240" height="38" rx="3"/><text class="lbl" x="460" y="692">Scheduling decision, machine reservation</text><text class="lbl" x="460" y="708">and assignment data</text>
+  <path class="flow external" d="M1480 710H1010V610H900V570"/><rect class="lblbg" x="1190" y="678" width="210" height="38" rx="3"/><text class="lbl" x="1295" y="695">Workflow correlation and</text><text class="lbl" x="1295" y="711">execution status update</text>
+  <path class="flow external" d="M1480 225H1420V400H930V440"/><rect class="lblbg" x="1120" y="365" width="210" height="38" rx="3"/><text class="lbl" x="1225" y="382">Authorized cancellation or</text><text class="lbl" x="1225" y="398">administrative lifecycle update</text>
+
+  <path class="flow" d="M430 275V760H760V790"/><rect class="lblbg" x="400" y="605" width="180" height="38" rx="3"/><text class="lbl" x="490" y="622">Experiment record and</text><text class="lbl" x="490" y="638">ownership reference</text>
+  <path class="flow" d="M835 275H660V760H850V790"/><rect class="lblbg" x="575" y="325" width="170" height="38" rx="3"/><text class="lbl" x="660" y="342">Queue membership and</text><text class="lbl" x="660" y="358">ordering data</text>
+  <path class="flow" d="M835 570V790"/><rect class="lblbg" x="750" y="650" width="170" height="38" rx="3"/><text class="lbl" x="835" y="667">Current lifecycle status,</text><text class="lbl" x="835" y="683">assignment and correlation</text>
+  <path class="flow" d="M1220 570V790"/><rect class="lblbg" x="1135" y="650" width="170" height="38" rx="3"/><text class="lbl" x="1220" y="667">Lifecycle history entry</text><text class="lbl" x="1220" y="683">and event information</text>
+  <path class="flow" d="M1320 790H1390V320H1220V275"/><rect class="lblbg" x="1300" y="330" width="170" height="38" rx="3"/><text class="lbl" x="1385" y="347">Stored experiment, queue,</text><text class="lbl" x="1385" y="363">status and history data</text>
+
+  <path class="flow external" d="M1080 230H1030V620H290V690"/><rect class="lblbg" x="365" y="580" width="220" height="38" rx="3"/><text class="lbl" x="475" y="597">Scheduling candidates, requirements</text><text class="lbl" x="475" y="613">and active reservations</text>
+  <path class="flow external" d="M1360 220H1445V680H1480"/><rect class="lblbg" x="1365" y="465" width="190" height="38" rx="3"/><text class="lbl" x="1460" y="482">Experiment data and</text><text class="lbl" x="1460" y="498">workflow correlation</text>
+  <path class="flow external" d="M1360 180H1440V205H1480"/><rect class="lblbg" x="1345" y="130" width="180" height="38" rx="3"/><text class="lbl" x="1435" y="147">Current status, queue,</text><text class="lbl" x="1435" y="163">history and assignment data</text>
+
+  <text class="status" x="640" y="955">ExperimentStatus:</text><text class="note" x="775" y="955">TO_DECIDE · SCHEDULED · QUEUED · RUNNING · COMPLETED · FAILED · CANCELLED</text>
+  <text class="note" x="50" y="1010">Permitted transitions are intentionally excluded from this DFD and belong in the State Machine model.</text>
+</svg>
