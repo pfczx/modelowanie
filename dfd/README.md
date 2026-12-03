@@ -12,6 +12,10 @@ This directory contains Gane–Sarson Data Flow Diagrams for the target Experime
 - `DFD-02-experiment-submission.svg` / `.png` — submission decomposition preview.
 - `DFD-03-queue-lifecycle.drawio` — editable Level 1 queue and lifecycle decomposition.
 - `DFD-03-queue-lifecycle.svg` / `.png` — queue and lifecycle decomposition preview.
+- `DFD-04-resource-assessment.drawio` — editable Level 1 resource assessment decomposition.
+- `DFD-04-resource-assessment.svg` / `.png` — resource assessment preview.
+- `DFD-05-scheduling-reservation.drawio` — editable Level 1 scheduling and reservation decomposition.
+- `DFD-05-scheduling-reservation.svg` / `.png` — scheduling and reservation preview.
 
 ## Viewing and export
 

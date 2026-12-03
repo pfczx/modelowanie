@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1050" viewBox="0 0 1900 1050" role="img" aria-labelledby="title desc">
+  <title id="title">DFD-05 — Scheduling and Reservation Decomposition</title>
+  <desc id="desc">Gane-Sarson Level 1 decomposition of process 4.0 Scheduling and Reservation.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker>
+    <marker id="arrow-ext" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0f766e"/></marker>
+    <style>
+      .bg{fill:#f8fafc}.title{font:700 28px Arial,sans-serif;fill:#0f172a}.sub{font:16px Arial,sans-serif;fill:#475569}.boundary{fill:#ede9fe;stroke:#6d28d9;stroke-width:2.5}.bid{font:700 15px Arial,sans-serif;fill:#4c1d95}.bname{font:700 17px Arial,sans-serif;fill:#2e1065}.proc{fill:#dbeafe;stroke:#1d4ed8;stroke-width:2.5}.band{fill:#bfdbfe;stroke:#1d4ed8;stroke-width:2.5}.pid{font:700 15px Arial,sans-serif;fill:#1e3a8a}.pname{font:700 17px Arial,sans-serif;fill:#172554}.store{fill:#fef3c7;stroke:#a16207;stroke-width:2.5}.flow{fill:none;stroke:#334155;stroke-width:1.9;marker-end:url(#arrow)}.external{stroke:#0f766e;marker-end:url(#arrow-ext)}.lblbg{fill:#f8fafc;opacity:.97}.lbl{font:13px Arial,sans-serif;fill:#0f172a;text-anchor:middle}.note{font:13px Arial,sans-serif;fill:#64748b}
+    </style>
+  </defs>
+  <rect class="bg" width="1900" height="1050"/>
+  <text class="title" x="50" y="52">DFD-05 — Scheduling and Reservation Decomposition</text>
+  <text class="sub" x="50" y="80">Level 1 decomposition of process 4.0 · selection is followed by transactional reservation before dispatch</text>
+
+  <g><rect class="boundary" x="40" y="180" width="270" height="130" rx="18"/><text class="bid" x="62" y="212">2.0</text><text class="bname" x="175" y="255" text-anchor="middle">Queue and Lifecycle</text><text class="bname" x="175" y="279" text-anchor="middle">Management</text></g>
+  <g><rect class="boundary" x="40" y="650" width="270" height="130" rx="18"/><text class="bid" x="62" y="682">3.0</text><text class="bname" x="175" y="725" text-anchor="middle">Resource Assessment</text></g>
+  <g><rect class="boundary" x="1580" y="650" width="270" height="130" rx="18"/><text class="bid" x="1602" y="682">5.0</text><text class="bname" x="1715" y="715" text-anchor="middle">Dispatch and</text><text class="bname" x="1715" y="739" text-anchor="middle">Execution Tracking</text></g>
+  <g><path class="store" d="M40 405H310M40 405V500M40 500H310"/><line class="store" x1="95" y1="405" x2="95" y2="500"/><text class="pid" x="67" y="459" text-anchor="middle">D1</text><text class="pname" x="200" y="445" text-anchor="middle">Dispatcher SQLite</text><text class="lbl" x="200" y="472">reservation · assignment · decision</text></g>
+
+  <g><rect class="proc" x="380" y="170" width="290" height="130" rx="20"/><path class="band" d="M400 170H650A20 20 0 0 1 670 190V213H380V190A20 20 0 0 1 400 170Z"/><text class="pid" x="402" y="200">4.1</text><text class="pname" x="525" y="248" text-anchor="middle">Obtain Scheduling</text><text class="pname" x="525" y="272" text-anchor="middle">Candidates</text></g>
+  <g><rect class="proc" x="730" y="170" width="290" height="130" rx="20"/><path class="band" d="M750 170H1000A20 20 0 0 1 1020 190V213H730V190A20 20 0 0 1 750 170Z"/><text class="pid" x="752" y="200">4.2</text><text class="pname" x="875" y="258" text-anchor="middle">Match Requirements</text></g>
+  <g><rect class="proc" x="730" y="500" width="290" height="130" rx="20"/><path class="band" d="M750 500H1000A20 20 0 0 1 1020 520V543H730V520A20 20 0 0 1 750 500Z"/><text class="pid" x="752" y="530">4.3</text><text class="pname" x="875" y="578" text-anchor="middle">Evaluate Resource</text><text class="pname" x="875" y="602" text-anchor="middle">Availability</text></g>
+  <g><rect class="proc" x="1080" y="500" width="280" height="130" rx="20"/><path class="band" d="M1100 500H1340A20 20 0 0 1 1360 520V543H1080V520A20 20 0 0 1 1100 500Z"/><text class="pid" x="1102" y="530">4.4</text><text class="pname" x="1220" y="588" text-anchor="middle">Select Machine</text></g>
+  <g><rect class="proc" x="1430" y="500" width="300" height="130" rx="20"/><path class="band" d="M1450 500H1710A20 20 0 0 1 1730 520V543H1430V520A20 20 0 0 1 1450 500Z"/><text class="pid" x="1452" y="530">4.5</text><text class="pname" x="1580" y="588" text-anchor="middle">Create Reservation</text></g>
+  <g><rect class="proc" x="1430" y="170" width="300" height="130" rx="20"/><path class="band" d="M1450 170H1710A20 20 0 0 1 1730 190V213H1430V190A20 20 0 0 1 1450 170Z"/><text class="pid" x="1452" y="200">4.6</text><text class="pname" x="1580" y="248" text-anchor="middle">Return Scheduling</text><text class="pname" x="1580" y="272" text-anchor="middle">Decision</text></g>
+
+  <path class="flow external" d="M310 230H380"/><rect class="lblbg" x="290" y="185" width="190" height="38" rx="3"/><text class="lbl" x="385" y="202">Queued experiments, requirements,</text><text class="lbl" x="385" y="218">policy and active reservations</text>
+  <path class="flow" d="M670 235H730"/><rect class="lblbg" x="650" y="194" width="160" height="38" rx="3"/><text class="lbl" x="730" y="211">Candidate experiments and</text><text class="lbl" x="730" y="227">resource requirements</text>
+  <path class="flow" d="M875 300V500"/><rect class="lblbg" x="790" y="375" width="170" height="38" rx="3"/><text class="lbl" x="875" y="392">Requirement-to-machine</text><text class="lbl" x="875" y="408">capability matches</text>
+  <path class="flow external" d="M310 710H650V585H730"/><rect class="lblbg" x="375" y="670" width="220" height="38" rx="3"/><text class="lbl" x="485" y="687">Machine resource snapshots, eligibility,</text><text class="lbl" x="485" y="703">runner facts and reservations</text>
+  <path class="flow" d="M1020 565H1080"/><rect class="lblbg" x="1005" y="522" width="160" height="38" rx="3"/><text class="lbl" x="1085" y="539">Eligible candidates and</text><text class="lbl" x="1085" y="555">availability result</text>
+  <path class="flow" d="M1360 565H1430"/><rect class="lblbg" x="1345" y="522" width="160" height="38" rx="3"/><text class="lbl" x="1425" y="539">Selected machine and</text><text class="lbl" x="1425" y="555">allocation details</text>
+  <path class="flow" d="M1220 500V355H1580V300"/><rect class="lblbg" x="1260" y="335" width="210" height="38" rx="3"/><text class="lbl" x="1365" y="352">No eligible machine or deferred</text><text class="lbl" x="1365" y="368">scheduling result</text>
+
+  <path class="flow external" d="M1430 600H1320V850H175V500"/><rect class="lblbg" x="650" y="820" width="210" height="38" rx="3"/><text class="lbl" x="755" y="837">Reservation, assignment and</text><text class="lbl" x="755" y="853">scheduling decision to persist</text>
+  <path class="flow external" d="M310 450H1380V620H1430"/><rect class="lblbg" x="830" y="428" width="210" height="38" rx="3"/><text class="lbl" x="935" y="445">Transactional reservation result</text><text class="lbl" x="935" y="461">or reservation conflict</text>
+  <path class="flow" d="M1580 500V300"/><rect class="lblbg" x="1490" y="375" width="180" height="38" rx="3"/><text class="lbl" x="1580" y="392">Confirmed reservation and</text><text class="lbl" x="1580" y="408">machine assignment</text>
+  <path class="flow external" d="M1430 225H1240V110H175V180"/><rect class="lblbg" x="670" y="92" width="230" height="38" rx="3"/><text class="lbl" x="785" y="109">Scheduling decision, assignment or</text><text class="lbl" x="785" y="125">deferred scheduling result</text>
+  <path class="flow external" d="M310 275H340V900H1715V780"/><rect class="lblbg" x="1390" y="875" width="220" height="38" rx="3"/><text class="lbl" x="1500" y="892">Scheduled experiment, reservation</text><text class="lbl" x="1500" y="908">and selected runner label</text>
+
+  <text class="note" x="50" y="990">The diagram intentionally leaves ranking, scoring, fairness, thresholds and optimization formulas unspecified.</text>
+</svg>
