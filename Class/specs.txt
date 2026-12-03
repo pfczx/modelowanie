@@ -1,0 +1,1179 @@
+# CLASS DIAGRAMS SPECIFICATION
+## Experiment Scheduling Platform
+
+**Document:** UML Class Diagrams Modeling Specification  
+**Project:** Experiment Scheduling Platform  
+
+
+---
+
+# 1. PURPOSE
+
+This document defines the UML Class Diagrams required to describe the static structure of the Experiment Scheduling Platform.
+
+The diagrams must describe:
+
+- Dispatcher domain model.
+- Experiment submission data.
+- Experiment lifecycle.
+- Queue management.
+- Machine inventory and mapping.
+- Machine reservations.
+- Scheduling decisions.
+- Telemetry integration.
+- GitHub integration.
+- Execution tracking.
+- Cancellation and authorization.
+- Persistence boundaries.
+- External system integration.
+
+The model must be consistent with the agreed architecture.
+
+The Class Diagrams describe the logical structure of the solution. They are not a claim that all classes already exist in source code.
+
+# 2. MODELING SCOPE AND BOUNDARIES
+
+The solution consists of three main application/system boundaries:
+
+1. Dispatcher — FastAPI application.
+2. UOP — existing Universal Observation Platform.
+3. GitHub — external platform.
+
+Dispatcher is the central owner of experiment scheduling and lifecycle state.
+
+UOP owns infrastructure telemetry and monitor information.
+
+GitHub owns repository and workflow execution facts.
+
+The class model must not combine these ownership boundaries into one shared domain model.
+
+## 2.1 Modeling Principles
+
+1. Use one shared UML model where possible.
+2. Reuse classes across multiple diagrams.
+3. Do not duplicate the same class to make different diagrams easier.
+4. Use package boundaries to distinguish Dispatcher, UOP and external integrations.
+5. Keep domain entities separate from API DTOs.
+6. Keep persistence models separate from external API response models where necessary.
+7. Do not model every method or framework-generated class.
+8. Do not invent UOP implementation details.
+9. Do not introduce additional runtime services.
+10. Use explicit multiplicities.
+11. Show composition only where lifecycle ownership justifies it.
+12. Avoid artificial inheritance hierarchies.
+
+# 3. PACKAGE STRUCTURE
+
+Create the following logical UML packages.
+
+## 3.1 Dispatcher Domain
+
+Contains:
+
+- Experiment.
+- ExperimentMetadata.
+- ExperimentStatus.
+- ExperimentQueue.
+- QueueEntry.
+- Machine.
+- MachineMapping.
+- MachineReservation.
+- SchedulingDecision.
+- ExperimentRequirement.
+- CancellationRequest.
+- ExperimentHistoryEntry.
+
+## 3.2 Dispatcher Application
+
+Contains:
+
+- SubmissionService.
+- QueueManagementService.
+- SchedulerService.
+- CancellationService.
+- ExecutionTrackingService.
+- ReconciliationService.
+- AdministrationService.
+
+These classes coordinate domain behaviour.
+
+## 3.3 Dispatcher Integration
+
+Contains:
+
+- UopTelemetryClient.
+- GithubApiClient.
+- GithubWebhookHandler.
+- GithubWorkflowDispatcher.
+- GithubCheckRunClient.
+
+These classes represent logical integration responsibilities, not necessarily final implementation class names.
+
+## 3.4 Dispatcher Persistence
+
+Contains:
+
+- ExperimentRepository.
+- MachineRepository.
+- ReservationRepository.
+- ExperimentHistoryRepository.
+- WebhookDeliveryRepository.
+
+Repository interfaces belong to the Dispatcher application/domain boundary.
+
+SQLite is the persistence technology, not a domain entity.
+
+## 3.5 Dispatcher API
+
+Contains logical request and response models:
+
+- ExperimentSubmissionRequest.
+- ExperimentSubmissionResponse.
+- CancellationRequestDto.
+- ExperimentStatusResponse.
+- AdministrativeExperimentResponse.
+
+These are API contracts and must not be confused with persisted domain entities.
+
+## 3.6 External Models
+
+Contains simplified representations of information owned by external systems:
+
+- UopTelemetrySnapshot.
+- UopMonitorReference.
+- GithubRunnerState.
+- GithubWorkflowState.
+- GithubJobState.
+- GithubWebhookEvent.
+- GithubWorkflowDispatchRequest.
+- GithubWorkflowDispatchResult.
+- GithubCheckRunUpdate.
+
+These classes represent external data consumed or produced by Dispatcher.
+
+They are not authoritative Dispatcher domain entities.
+
+# 4. CORE DOMAIN MODEL
+
+## 4.1 Experiment
+
+Represents one submitted research experiment.
+
+Suggested attributes:
+
+- id: UUID
+- repository: String
+- commitSha: String
+- experimentPath: String
+- executionScript: String
+- submittedBy: String
+- submittedAt: DateTime
+- status: ExperimentStatus
+- workflowRunId: String [0..1]
+- selectedMachineId: UUID [0..1]
+
+Responsibilities:
+
+- Represent experiment identity.
+- Hold submission metadata.
+- Hold current Dispatcher lifecycle status.
+- Reference the selected machine.
+- Reference external workflow correlation information.
+
+Important constraints:
+
+- The experiment ID is generated or assigned by Dispatcher.
+- The commit SHA identifies the exact source revision.
+- The selected machine is absent until scheduling succeeds.
+- The workflow run ID is absent until workflow correlation is available.
+- Status changes must follow valid lifecycle transitions.
+
+Do not store complete GitHub workflow objects inside Experiment.
+
+## 4.2 ExperimentMetadata
+
+Represents the metadata supplied during submission.
+
+Suggested attributes:
+
+- experimentPath: String
+- executionScript: String
+- requirements: List<ExperimentRequirement>
+
+Repository identity and commit SHA may be represented in the submission request or associated submission metadata.
+
+The exact metadata schema is TO CONFIRM.
+
+## 4.3 ExperimentStatus
+
+Create an enumeration with exactly these values:
+
+- TO_DECIDE
+- SCHEDULED
+- QUEUED
+- RUNNING
+- COMPLETED
+- FAILED
+- CANCELLED
+
+Do not introduce additional lifecycle states.
+
+## 4.4 ExperimentRequirement
+
+Represents a declared resource or execution requirement.
+
+Suggested attributes:
+
+- resourceType: String
+- requestedValue: String
+- required: Boolean
+
+The exact resource requirement schema is TO CONFIRM.
+
+Do not invent a detailed GPU scheduling policy or resource vocabulary before it is agreed.
+
+# 5. QUEUE MANAGEMENT MODEL
+
+## 5.1 ExperimentQueue
+
+Represents the logical queue of experiments awaiting scheduling.
+
+Responsibilities:
+
+- Maintain pending work.
+- Provide queue ordering.
+- Expose pending experiments to SchedulerService.
+- Support removal of experiments that are safely cancelled.
+
+The queue may be implemented using database queries rather than a separate in-memory queue object.
+
+Do not imply that a dedicated message broker exists.
+
+## 5.2 QueueEntry
+
+Represents an experiment's position and queue-related metadata.
+
+Suggested attributes:
+
+- experimentId: UUID
+- enqueuedAt: DateTime
+- position: Integer [derived or calculated]
+- priority: Integer [TO CONFIRM]
+
+Important:
+
+Queue position is a derived operational value. It must not be assumed to be a permanently authoritative field unless the implementation explicitly persists it.
+
+Priority policy is TO CONFIRM.
+
+## 5.3 Relationships
+
+- ExperimentQueue contains zero or more QueueEntry objects.
+- Each QueueEntry references exactly one Experiment.
+- An Experiment has at most one active QueueEntry.
+- A QueueEntry must not reference multiple experiments.
+
+Use composition only if QueueEntry lifecycle is strictly owned by the queue.
+
+# 6. MACHINE AND RESERVATION MODEL
+
+## 6.1 Machine
+
+Represents one physical or virtual research machine.
+
+Suggested attributes:
+
+- id: UUID
+- name: String
+- enabled: Boolean [TO CONFIRM]
+- runnerLabel: String
+- uopMonitorId: String
+
+Responsibilities:
+
+- Represent machine identity.
+- Provide the identifiers required for GitHub runner selection.
+- Provide the identifiers required for UOP telemetry retrieval.
+
+The exact machine inventory and machine availability model must be confirmed.
+
+Do not assume that `enabled` is already implemented.
+
+## 6.2 MachineMapping
+
+Represents the mapping between a physical machine and its external system identities.
+
+Suggested attributes:
+
+- machineId: UUID
+- runnerLabel: String
+- uopMonitorId: String
+
+The mapping must be consistent with the architecture:
+
+Machine ID → GitHub Runner Label + UOP Monitor ID.
+
+Do not introduce an additional Agent ID into this mapping.
+
+UOP Agent is a deployed software component, not a new machine identity required by the scheduler.
+
+## 6.3 MachineReservation
+
+Represents an active allocation of a machine to an experiment.
+
+Suggested attributes:
+
+- id: UUID
+- experimentId: UUID
+- machineId: UUID
+- reservedAt: DateTime
+- releasedAt: DateTime [0..1]
+- reservationState: ReservationState [TO CONFIRM]
+
+ReservationState is an internal reservation concept, not an experiment lifecycle status.
+
+The exact reservation state model must be agreed before implementation.
+
+Responsibilities:
+
+- Prevent conflicting scheduling decisions.
+- Associate an experiment with a machine.
+- Record when a machine is allocated.
+- Support safe release after completion or confirmed cancellation.
+
+## 6.4 Relationships
+
+- One Machine may have zero or more historical MachineReservation records.
+- One active MachineReservation belongs to exactly one Machine.
+- One active MachineReservation belongs to exactly one Experiment.
+- An Experiment may have zero or one active reservation.
+- An Experiment may have historical reservation records if rescheduling is supported.
+
+## 6.5 Transactional Reservation
+
+Machine reservation must be created transactionally.
+
+The model must make clear that:
+
+1. Scheduler selects a candidate.
+2. Queue Management attempts reservation.
+3. Reservation is persisted atomically.
+4. Experiment becomes SCHEDULED only when reservation succeeds.
+
+Do not model machine selection and reservation as an unprotected in-memory assignment.
+
+# 7. SCHEDULING MODEL
+
+## 7.1 SchedulingDecision
+
+Represents the outcome of evaluating an experiment against available machines.
+
+Suggested attributes:
+
+- id: UUID
+- experimentId: UUID
+- selectedMachineId: UUID [0..1]
+- decisionTime: DateTime
+- reason: String [optional]
+- outcome: SchedulingOutcome [TO CONFIRM]
+
+The final outcome enumeration is TO CONFIRM.
+
+Do not add scheduling outcomes to ExperimentStatus.
+
+## 7.2 SchedulerService
+
+Responsibilities:
+
+- Retrieve pending experiments.
+- Retrieve machine configurations and mappings.
+- Obtain telemetry from UOP.
+- Obtain GitHub runner and workflow/job state.
+- Retrieve active Dispatcher reservations.
+- Evaluate candidate machines.
+- Select a suitable machine.
+- Request transactional reservation.
+
+## 7.3 Scheduling Inputs
+
+SchedulerService consumes:
+
+- Experiment.
+- ExperimentRequirement.
+- Machine.
+- MachineMapping.
+- UopTelemetrySnapshot.
+- GithubRunnerState.
+- GithubWorkflowState.
+- GithubJobState.
+- MachineReservation.
+
+## 7.4 Scheduling Output
+
+SchedulerService produces a SchedulingDecision and requests creation of a MachineReservation.
+
+The exact suitability algorithm, resource thresholds and priority policy remain TO CONFIRM.
+
+# 8. TELEMETRY INTEGRATION MODEL
+
+## 8.1 UopTelemetryClient
+
+Represents the Dispatcher integration responsible for retrieving infrastructure information from UOP.
+
+Suggested operations:
+
+- getMachineTelemetry(monitorId)
+- getMonitorInformation(monitorId)
+
+These are logical operations, not confirmed API endpoint names.
+
+## 8.2 UopTelemetrySnapshot
+
+Represents a snapshot of telemetry returned by UOP.
+
+Suggested attributes:
+
+- monitorId: String
+- observedAt: DateTime
+- metrics: Map<String, Object>
+
+The actual telemetry fields must be verified against UOP API contracts.
+
+Do not invent:
+
+- CPU metric names.
+- Memory metric names.
+- GPU metric names.
+- Disk metric names.
+- Network metric names.
+- Metric units.
+- Telemetry freshness guarantees.
+
+## 8.3 UopMonitorReference
+
+Represents a reference to a monitor managed by UOP.
+
+Suggested attributes:
+
+- monitorId: String
+- displayName: String [optional]
+
+This is an external reference, not a second local monitor inventory.
+
+# 9. GITHUB INTEGRATION MODEL
+
+## 9.1 GithubApiClient
+
+Represents the common integration boundary for GitHub API requests.
+
+Responsibilities:
+
+- Authenticate requests.
+- Execute API calls.
+- Handle HTTP errors and rate limits.
+- Provide responses to higher-level integration classes.
+
+Do not model it as a new deployed application.
+
+## 9.2 GithubWorkflowDispatcher
+
+Responsibilities:
+
+- Prepare workflow dispatch request.
+- Include experiment identity.
+- Include exact commit SHA.
+- Include experiment path and script reference.
+- Include selected runner label.
+- Call GitHub workflow_dispatch API.
+- Return dispatch outcome.
+
+Suggested operation:
+
+- dispatchExperiment(request)
+
+## 9.3 GithubWorkflowDispatchRequest
+
+Suggested attributes:
+
+- experimentId: UUID
+- commitSha: String
+- experimentPath: String
+- executionScript: String
+- runnerLabel: String
+
+The exact workflow input names are TO CONFIRM.
+
+## 9.4 GithubWorkflowDispatchResult
+
+Suggested attributes:
+
+- accepted: Boolean
+- workflowRunId: String [optional]
+- errorMessage: String [optional]
+
+Important:
+
+A workflow_dispatch API response does not necessarily provide a workflow run ID immediately.
+
+The model must allow workflow correlation to be established later.
+
+Do not assume the dispatch response always contains a run ID.
+
+## 9.5 GithubRunnerState
+
+Represents externally observed runner information.
+
+Suggested attributes:
+
+- runnerId: String
+- runnerLabel: String
+- status: String
+- busy: Boolean [optional]
+
+Exact GitHub API fields should be verified before implementation.
+
+## 9.6 GithubWorkflowState
+
+Represents external workflow run information.
+
+Suggested attributes:
+
+- workflowRunId: String
+- status: String
+- conclusion: String [optional]
+
+## 9.7 GithubJobState
+
+Represents external job information.
+
+Suggested attributes:
+
+- jobId: String
+- status: String
+- conclusion: String [optional]
+- runnerId: String [optional]
+
+The external status and conclusion values are not Dispatcher experiment lifecycle statuses.
+
+## 9.8 GithubWebhookEvent
+
+Suggested attributes:
+
+- deliveryId: String
+- eventType: String
+- workflowRunId: String [optional]
+- receivedAt: DateTime
+
+The raw payload may be stored or processed without introducing a large hierarchy of webhook-specific classes.
+
+## 9.9 GithubCheckRunUpdate
+
+Represents the information Dispatcher sends to GitHub Checks.
+
+Suggested attributes:
+
+- experimentId: UUID
+- status: ExperimentStatus
+- summary: String
+- queuePosition: Integer [optional]
+- estimatedWaitTime: Duration [optional]
+
+ETA and queue position are optional values.
+
+ETA is an estimate, not a guarantee.
+
+# 10. EXECUTION TRACKING MODEL
+
+## 10.1 ExecutionTrackingService
+
+Responsibilities:
+
+- Receive normalized workflow events.
+- Correlate workflow events with experiments.
+- Validate lifecycle transitions.
+- Coordinate state updates through QueueManagementService.
+- Trigger Check Run updates.
+- Identify events requiring reconciliation.
+
+It must not own an independent experiment status store.
+
+## 10.2 WorkflowCorrelation
+
+Represents the relationship between a Dispatcher experiment and a GitHub workflow run.
+
+Suggested attributes:
+
+- experimentId: UUID
+- repository: String
+- workflowRunId: String
+- createdAt: DateTime
+
+The model must support a workflow correlation being created after the initial dispatch request.
+
+## 10.3 WebhookDeliveryRecord
+
+Represents webhook delivery processing information.
+
+Suggested attributes:
+
+- deliveryId: String
+- eventType: String
+- receivedAt: DateTime
+- processedAt: DateTime [optional]
+- processingResult: String [optional]
+
+Responsibilities:
+
+- Support idempotent webhook processing.
+- Prevent duplicate state updates.
+- Support investigation of failed event processing.
+
+Do not use the webhook record as an independent lifecycle status source.
+
+## 10.4 ReconciliationService
+
+Responsibilities:
+
+- Retrieve non-terminal experiments.
+- Retrieve correlated GitHub workflow/job state.
+- Compare external facts with Dispatcher state.
+- Detect missed webhook events.
+- Apply valid lifecycle corrections through QueueManagementService.
+- Avoid duplicate workflow dispatch.
+
+# 11. CANCELLATION AND AUTHORIZATION MODEL
+
+## 11.1 CancellationService
+
+Responsibilities:
+
+- Receive cancellation request.
+- Retrieve experiment.
+- Check authorization.
+- Determine state-dependent cancellation behaviour.
+- Request GitHub cancellation when necessary.
+- Coordinate reservation release.
+- Persist confirmed cancellation outcome.
+
+## 11.2 CancellationRequest
+
+Suggested attributes:
+
+- id: UUID
+- experimentId: UUID
+- requestedBy: String
+- requestedAt: DateTime
+- reason: String [optional]
+
+Do not create a new human actor type for cancellation.
+
+## 11.3 User Identity
+
+The model may reference an authenticated principal supplied by the existing authorization mechanism.
+
+The exact identity representation and integration are TO CONFIRM.
+
+Do not invent a separate Dispatcher user-management database.
+
+## 11.4 Authorization Rules
+
+Researcher:
+
+- May cancel experiments they own.
+
+Infrastructure Administrator:
+
+- May cancel any experiment.
+
+Authorization must be enforced by Dispatcher.
+
+GitHub repository permissions alone must not be treated as proof of Dispatcher administrative authorization.
+
+## 11.5 Cancellation Confirmation
+
+A cancellation request and a completed cancellation are separate concepts.
+
+For RUNNING and QUEUED experiments, cancellation must not be considered complete merely because GitHub accepted a cancellation request.
+
+Execution termination and safe reservation release must be confirmed.
+
+# 12. QUEUE MANAGEMENT AND DOMAIN SERVICES
+
+## 12.1 SubmissionService
+
+Responsibilities:
+
+- Validate submission metadata.
+- Enforce submission idempotency.
+- Create Experiment.
+- Persist initial status TO_DECIDE.
+- Return submission response.
+
+## 12.2 QueueManagementService
+
+Responsibilities:
+
+- Manage experiment lifecycle.
+- Provide pending experiments.
+- Maintain queue ordering.
+- Persist scheduling decisions.
+- Create and release reservations.
+- Record experiment history.
+- Coordinate state transitions.
+
+## 12.3 AdministrationService
+
+Responsibilities:
+
+- Provide administrative experiment inspection.
+- Provide queue and reservation inspection.
+- Coordinate administrative cancellation.
+- Support operational recovery actions.
+
+## 12.4 ExperimentHistoryEntry
+
+Suggested attributes:
+
+- id: UUID
+- experimentId: UUID
+- previousStatus: ExperimentStatus [optional]
+- newStatus: ExperimentStatus
+- changedAt: DateTime
+- reason: String [optional]
+- source: String
+
+This represents historical state changes.
+
+Whether every transition is persisted in a dedicated history table is an implementation decision to confirm.
+
+# 13. REPOSITORY AND PERSISTENCE MODEL
+
+## 13.1 Repository Interfaces
+
+Create the following logical repository interfaces:
+
+- ExperimentRepository.
+- MachineRepository.
+- ReservationRepository.
+- ExperimentHistoryRepository.
+- WebhookDeliveryRepository.
+
+Suggested responsibilities:
+
+**ExperimentRepository**
+
+- Find by ID.
+- Find pending experiments.
+- Persist experiment.
+- Update lifecycle status.
+
+**MachineRepository**
+
+- Retrieve configured machines.
+- Retrieve machine mappings.
+
+**ReservationRepository**
+
+- Retrieve active reservations.
+- Create reservation transactionally.
+- Release reservation safely.
+
+**ExperimentHistoryRepository**
+
+- Persist lifecycle history.
+- Retrieve history for an experiment.
+
+**WebhookDeliveryRepository**
+
+- Check delivery ID.
+- Persist processing result.
+
+The exact repository decomposition is subject to implementation.
+
+## 13.2 Persistence Boundary
+
+Dispatcher persistence:
+
+- SQLite.
+
+UOP persistence:
+
+- PostgreSQL.
+
+GitHub persistence:
+
+- GitHub-managed platform data.
+
+Do not create a shared database between Dispatcher and UOP.
+
+Do not model UOP PostgreSQL entities as Dispatcher entities.
+
+# 14. UOP CLASS MODEL — VERIFICATION REQUIRED
+
+UOP is an existing application.
+
+Its actual classes, entities, services, repositories and API DTOs must be discovered from the real UOP repository.
+
+The following are conceptual responsibilities only:
+
+- Monitor management.
+- UOP Agent communication.
+- Telemetry ingestion.
+- Observation persistence.
+- Telemetry API.
+
+Before creating detailed UOP Class Diagrams:
+
+1. Inspect actual source packages.
+2. Inspect entity classes.
+3. Inspect repositories.
+4. Inspect services.
+5. Inspect API controllers.
+6. Inspect request and response DTOs.
+7. Inspect database migrations.
+8. Identify the existing monitor-to-agent relationships.
+9. Identify the actual telemetry representation.
+10. Verify which data can be retrieved by Dispatcher.
+
+Do not assume class names based on this document.
+
+Do not add hypothetical classes to the actual UOP implementation diagram.
+
+If repository verification is unavailable, create only a high-level integration diagram and label the internal UOP structure TO VERIFY.
+
+# 15. REQUIRED CLASS DIAGRAMS
+
+Create the following diagrams.
+
+## CLASS-01 — Dispatcher Domain Model
+
+Include:
+
+- Experiment.
+- ExperimentMetadata.
+- ExperimentStatus.
+- ExperimentRequirement.
+- ExperimentHistoryEntry.
+
+Show:
+
+- Attributes.
+- Multiplicities.
+- Status enumeration.
+- Ownership of experiment data.
+
+This is the central domain model.
+
+## CLASS-02 — Queue and Reservation Model
+
+Include:
+
+- ExperimentQueue.
+- QueueEntry.
+- Experiment.
+- Machine.
+- MachineMapping.
+- MachineReservation.
+- SchedulingDecision.
+
+Show:
+
+- Queue composition.
+- Experiment-to-queue relationship.
+- Machine reservation ownership.
+- Historical versus active reservations.
+- Transactional reservation responsibility.
+
+## CLASS-03 — Scheduling Model
+
+Include:
+
+- SchedulerService.
+- Experiment.
+- ExperimentRequirement.
+- Machine.
+- MachineMapping.
+- MachineReservation.
+- SchedulingDecision.
+- UopTelemetrySnapshot.
+- GithubRunnerState.
+- GithubWorkflowState.
+- GithubJobState.
+
+Show how the scheduler combines its inputs and produces a machine selection and reservation request.
+
+## CLASS-04 — Dispatcher Application Services
+
+Include:
+
+- SubmissionService.
+- QueueManagementService.
+- SchedulerService.
+- CancellationService.
+- ExecutionTrackingService.
+- ReconciliationService.
+- AdministrationService.
+
+Show service dependencies and the direction of coordination.
+
+Avoid method-level implementation detail.
+
+## CLASS-05 — GitHub Integration Model
+
+Include:
+
+- GithubApiClient.
+- GithubWorkflowDispatcher.
+- GithubWorkflowDispatchRequest.
+- GithubWorkflowDispatchResult.
+- GithubRunnerState.
+- GithubWorkflowState.
+- GithubJobState.
+- GithubWebhookEvent.
+- GithubCheckRunUpdate.
+- WorkflowCorrelation.
+
+Show the distinction between requests, external facts and Dispatcher-owned correlation data.
+
+## CLASS-06 — UOP Integration Model
+
+Include:
+
+- UopTelemetryClient.
+- UopTelemetrySnapshot.
+- UopMonitorReference.
+- MachineMapping.
+- SchedulerService.
+
+Show Dispatcher consuming telemetry without owning UOP data.
+
+Detailed UOP internals must be verified separately.
+
+## CLASS-07 — Execution Tracking and Reconciliation
+
+Include:
+
+- ExecutionTrackingService.
+- ReconciliationService.
+- GithubWebhookEvent.
+- WebhookDeliveryRecord.
+- WorkflowCorrelation.
+- Experiment.
+- ExperimentHistoryEntry.
+- QueueManagementService.
+
+Show:
+
+- Webhook processing.
+- Idempotency.
+- Workflow correlation.
+- Lifecycle update coordination.
+- Polling and reconciliation.
+
+## CLASS-08 — Cancellation and Authorization
+
+Include:
+
+- CancellationService.
+- CancellationRequest.
+- Experiment.
+- ExperimentStatus.
+- MachineReservation.
+- WorkflowCorrelation.
+- User identity abstraction.
+- QueueManagementService.
+
+Show authorization differences between Researcher and Infrastructure Administrator.
+
+## CLASS-09 — Persistence and Repository Model
+
+Include:
+
+- ExperimentRepository.
+- MachineRepository.
+- ReservationRepository.
+- ExperimentHistoryRepository.
+- WebhookDeliveryRepository.
+- Experiment.
+- Machine.
+- MachineReservation.
+- ExperimentHistoryEntry.
+- WebhookDeliveryRecord.
+- SQLite.
+
+Show the logical persistence boundary.
+
+## CLASS-10 — UOP Internal Class Model
+
+Create this diagram only after source repository verification.
+
+Include actual:
+
+- Entities.
+- Services.
+- Repositories.
+- Controllers.
+- DTOs.
+- Agent communication classes.
+- Monitor and observation relationships.
+
+Use real class and package names.
+
+Do not use hypothetical class names from this specification.
+
+## CLASS-11 — API Request and Response Models
+
+Include:
+
+- ExperimentSubmissionRequest.
+- ExperimentSubmissionResponse.
+- CancellationRequestDto.
+- ExperimentStatusResponse.
+- AdministrativeExperimentResponse.
+- ExperimentMetadata.
+- Experiment.
+
+Show the distinction between external API models and internal domain entities.
+
+# 16. UML RELATIONSHIP RULES
+
+Use the correct relationship type.
+
+## 16.1 Association
+
+Use for structural references between independent objects.
+
+Example:
+
+Experiment references selected Machine.
+
+## 16.2 Composition
+
+Use only when the contained object's lifecycle is owned by the parent.
+
+Example:
+
+Experiment may own its lifecycle history entries if the implementation permanently deletes them with the experiment, although historical retention policy must be confirmed.
+
+Do not use Composition automatically for every one-to-many relationship.
+
+## 16.3 Aggregation
+
+Use only when a genuine whole-part relationship exists but lifecycle ownership is weaker.
+
+Avoid using Aggregation merely as a decorative diamond.
+
+## 16.4 Dependency
+
+Use for service-level usage relationships.
+
+Example:
+
+SchedulerService depends on UopTelemetryClient.
+
+## 16.5 Realization
+
+Use when an implementation class realizes an interface.
+
+Example:
+
+A concrete repository implementation realizes ExperimentRepository.
+
+Do not invent implementation classes if they have not been designed.
+
+## 16.6 Generalization
+
+Use only where there is a real inheritance relationship.
+
+Do not create artificial base classes for every entity or DTO.
+
+# 17. IMPORTANT DOMAIN INVARIANTS
+
+The model must preserve these rules:
+
+1. An experiment has exactly one Dispatcher lifecycle status.
+2. Experiment status is not GitHub workflow status.
+3. A submitted experiment has a stable unique identity.
+4. A submission retry must not create duplicate experiment records.
+5. A machine may have multiple historical reservations.
+6. A machine must not have conflicting active reservations under the agreed allocation policy.
+7. An experiment has at most one active machine reservation.
+8. An experiment may have no selected machine before scheduling.
+9. A workflow run correlation may be unavailable immediately after dispatch.
+10. A workflow dispatch request is not proof of execution.
+11. RUNNING requires reliable execution-start evidence.
+12. A cancellation request is not equivalent to confirmed cancellation.
+13. A reservation must not be released while its experiment may still be executing.
+14. Dispatcher owns lifecycle state and reservation state.
+15. UOP owns telemetry and monitor data.
+16. GitHub owns workflow and job facts.
+17. Scheduler consumes external facts but does not become their owner.
+18. Reconciliation must not create duplicate executions.
+
+# 18. DESIGN DECISIONS TO CONFIRM
+
+Do not treat the following as finalized implementation decisions:
+
+- Exact ExperimentMetadata schema.
+- Exact ExperimentRequirement schema.
+- Exact queue priority representation.
+- Whether queue position is persisted or calculated.
+- Whether ExperimentHistoryEntry is stored in a separate table.
+- Whether Machine has an enabled/maintenance field.
+- Exact reservation lifecycle.
+- Whether reservation history is retained indefinitely.
+- Exact SchedulingOutcome enumeration.
+- Exact telemetry metric representation.
+- Exact UOP API DTOs.
+- Exact GitHub API response mapping.
+- Exact webhook persistence policy.
+- Exact user identity representation.
+- Exact authorization integration.
+- Exact retry and reconciliation metadata.
+- Exact API request and response fields.
+
+# 19. ELEMENTS THAT MUST NOT BE INTRODUCED
+
+Do not add:
+
+- RabbitMQ message entities.
+- Redis cache models.
+- Kubernetes resources.
+- A second scheduler domain.
+- A local Python execution service.
+- A Notification Service.
+- A new Researcher Dashboard.
+- An independent lifecycle state inside GitHub Integration.
+- An independent lifecycle state inside Execution Tracking.
+- An independent scheduler state database.
+- A separate Infrastructure Operator entity.
+- A separate Platform Administrator entity.
+- A shared Dispatcher/UOP domain database.
+- Hypothetical UOP entities presented as verified implementation.
+
+# 20. ACCEPTANCE CRITERIA
+
+The Class Diagram model is accepted when:
+
+1. All required Dispatcher class diagrams exist.
+2. The core domain model is clearly separated from API DTOs.
+3. Dispatcher, UOP and GitHub ownership boundaries are explicit.
+4. ExperimentStatus contains exactly seven agreed values.
+5. Queue and reservation relationships are correct.
+6. Transactional reservation responsibility is represented.
+7. Scheduling inputs include telemetry, GitHub facts and Dispatcher reservations.
+8. GitHub workflow dispatch is distinct from execution tracking.
+9. Workflow correlation supports delayed identification of workflow runs.
+10. Webhook idempotency is represented.
+11. Cancellation and authorization rules are represented.
+12. Repository interfaces reflect Dispatcher persistence ownership.
+13. SQLite and PostgreSQL are not represented as a shared database.
+14. No invented UOP internals are presented as verified.
+15. No excluded runtime components are introduced.
+16. Multiplicities and relationship types are semantically correct.
+17. Unconfirmed design decisions are explicitly marked.
+18. The diagrams are consistent with BPMN, Activity, ArchiMate and State Machine specifications.
+
+---
+
+END OF DOCUMENT

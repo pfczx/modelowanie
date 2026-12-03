@@ -1,0 +1,929 @@
+# Interface Requirements Specification
+
+## 1. Purpose
+
+This document defines the external and internal interfaces of the Experiment Scheduling Platform.
+
+It specifies communication boundaries, interaction responsibilities, data exchange requirements, authentication mechanisms, and expected integration behavior.
+
+The document covers:
+
+- GitHub Actions to Dispatcher submission interface.
+- GitHub to Dispatcher webhook interface.
+- Dispatcher to GitHub API interface.
+- Dispatcher to UOP API interface.
+- GitHub Actions execution on self-hosted research machines.
+- Researcher-facing status reporting through GitHub.
+- Infrastructure Administrator access to UOP and Dispatcher.
+- Internal Dispatcher application interfaces.
+
+The purpose is to define how the existing systems cooperate without introducing unnecessary infrastructure or additional runtime components.
+
+## 2. Architecture and Interface Boundaries
+
+The platform consists of the following systems:
+
+| System | Technology / Role | Interface Responsibility |
+|---|---|---|
+| GitHub Actions | Workflow execution platform | Submit experiments and execute dispatched workflows |
+| Dispatcher | FastAPI application | Accept submissions, manage scheduling, dispatch workflows, and track execution |
+| Dispatcher SQLite | Persistent storage | Store experiment lifecycle, queue, reservations, and workflow correlation |
+| GitHub API | External API | Workflow dispatch, workflow queries, and Check Run updates |
+| GitHub Webhooks | Event delivery mechanism | Notify Dispatcher about workflow execution changes |
+| UOP | Existing Spring Boot observability platform | Expose machine inventory and telemetry |
+| UOP PostgreSQL | UOP-owned database | Persist monitor inventory and observations |
+| Self-hosted GitHub Runner | Installed on research machines | Execute experiment workflows |
+
+### 2.1 Communication Overview
+
+The following communication paths are required:
+
+1. GitHub Actions sends experiment submission metadata directly to the Dispatcher over HTTPS.
+2. The Dispatcher queries UOP through its existing API.
+3. The Dispatcher communicates with GitHub through the GitHub API.
+4. GitHub sends workflow-related webhook events to the Dispatcher.
+5. GitHub Actions dispatches execution workflows to self-hosted runners.
+6. Researchers receive experiment status through GitHub Checks and workflow information.
+7. The Infrastructure Administrator uses UOP for observability and Dispatcher administration operations for queue and execution management.
+
+### 2.2 Network Boundaries
+
+The architecture must preserve the following boundaries:
+
+- The Dispatcher exposes only the interfaces required for submission, webhook reception, and administration.
+- GitHub Actions reaches the Dispatcher through a direct HTTPS connection.
+- GitHub reaches the Dispatcher through the configured webhook endpoint.
+- The Dispatcher accesses UOP through its API, not direct database access.
+- The Dispatcher accesses GitHub through authenticated API requests.
+- Research machines communicate with GitHub Actions as self-hosted runners.
+- UOP Agents communicate with the existing UOP platform.
+
+A reverse proxy or tunnel is not a mandatory architectural component. Direct HTTPS connectivity is acceptable when the deployment environment provides secure network access and valid TLS configuration.
+
+## 3. Interface Classification
+
+Use the following interface categories.
+
+| Category | Description |
+|---|---|
+| Submission Interface | Accepts new experiment submissions |
+| Webhook Interface | Receives GitHub execution events |
+| GitHub API Interface | Allows Dispatcher to query and control GitHub workflows |
+| Telemetry Interface | Retrieves infrastructure information from UOP |
+| Execution Interface | Delivers experiment execution workflows to research machines |
+| Status Interface | Publishes experiment status through GitHub |
+| Administration Interface | Provides authorized operational control |
+| Persistence Interface | Allows Dispatcher application processes to access SQLite |
+
+## 4. IF-01: GitHub Actions to Dispatcher Submission Interface
+
+### 4.1 Purpose
+
+This interface allows GitHub Actions to submit experiment metadata to the Dispatcher after a repository push.
+
+The interface is the entry point for automated experiment registration.
+
+### 4.2 Communication Model
+
+- Protocol: HTTPS.
+- Method: POST.
+- Initiator: GitHub Actions submission workflow.
+- Receiver: Dispatcher Submission API.
+- Authentication: Dedicated Bearer token.
+- Payload format: JSON.
+- Response format: JSON.
+
+The submission workflow executes a short `decide` job before the Dispatcher takes responsibility for scheduling.
+
+### 4.3 Logical Endpoint
+
+Proposed endpoint:
+
+`POST /api/v1/submissions`
+
+This is a logical interface proposal. The final path may change during API implementation, but the operation and responsibilities must remain consistent.
+
+### 4.4 Request Data
+
+The request shall contain the information needed to identify and execute the experiment.
+
+Logical fields:
+
+| Field | Description | Required |
+|---|---|---|
+| repository | Repository identity | Yes |
+| commit_sha | Exact commit to execute | Yes |
+| experiment_path | Experiment script or execution entry point | Yes |
+| execution_config | Experiment execution configuration | Yes, if required by the execution contract |
+| requester_reference | Trusted researcher identity or ownership reference | Yes |
+| submission_id | Submission correlation or idempotency reference | Yes |
+
+The exact field names and types must be defined in the implementation contract.
+
+The request must not contain GitHub API credentials or unrelated secrets.
+
+### 4.5 Authentication
+
+The Dispatcher shall authenticate the request using a dedicated submission Bearer token.
+
+Example header:
+
+`Authorization: Bearer <submission-token>`
+
+Requirements:
+- The token must be stored as a GitHub Actions secret.
+- The Dispatcher must reject missing or invalid credentials.
+- The token must not be logged.
+- The token must not be included in Check Run output.
+- The token must be independently rotatable.
+
+### 4.6 Successful Response
+
+The Dispatcher shall return a response indicating that the submission was accepted.
+
+Logical response fields:
+
+| Field | Description |
+|---|---|
+| experiment_id | Unique Dispatcher experiment identifier |
+| status | Initial lifecycle status |
+| accepted | Submission acceptance result |
+| message | Human-readable result |
+
+Initial lifecycle status:
+
+`TO_DECIDE`
+
+The response must not imply that a machine has already been selected.
+
+### 4.7 Rejected Response
+
+The Dispatcher shall return an appropriate error response when submission authentication or validation fails.
+
+Possible error categories:
+- Unauthorized request.
+- Invalid request payload.
+- Missing mandatory metadata.
+- Unsupported execution configuration.
+- Duplicate submission according to the defined idempotency policy.
+- Temporary internal or persistence failure.
+
+Use standard HTTP status codes consistently. Exact response schemas should be defined in the API implementation specification.
+
+### 4.8 Reliability Requirements
+
+- Submission requests should be safe to retry.
+- Duplicate requests must not create uncontrolled duplicate experiments.
+- Accepted submissions must be persisted before the Dispatcher acknowledges acceptance.
+- Temporary errors must be distinguishable from permanent validation errors.
+- The submission workflow must report failure when the Dispatcher cannot confirm acceptance.
+
+## 5. IF-02: GitHub to Dispatcher Webhook Interface
+
+### 5.1 Purpose
+
+This interface delivers GitHub workflow execution events to the Dispatcher.
+
+It is used for execution tracking, lifecycle updates, and reconciliation support.
+
+It is separate from the experiment submission interface.
+
+### 5.2 Communication Model
+
+- Protocol: HTTPS.
+- Method: POST.
+- Initiator: GitHub.
+- Receiver: Dispatcher Webhook API.
+- Payload format: JSON.
+- Authentication: HMAC signature verification.
+- Event identification: GitHub delivery identifier.
+
+### 5.3 Logical Endpoint
+
+Proposed endpoint:
+
+`POST /api/v1/webhooks/github`
+
+The endpoint receives GitHub webhook deliveries configured for the relevant repository or organization.
+
+### 5.4 Supported Event Categories
+
+The integration should support the GitHub events required to track:
+
+- Workflow run lifecycle.
+- Workflow job lifecycle.
+- Workflow completion.
+- Workflow failure.
+- Workflow cancellation.
+
+The exact event subscriptions and payload versions must be selected according to the GitHub API and webhook contracts used by the implementation.
+
+Do not assume that one event type contains all information required for execution tracking.
+
+### 5.5 Signature Verification
+
+The Dispatcher shall validate the webhook signature using the configured webhook secret.
+
+GitHub uses the `X-Hub-Signature-256` header for HMAC SHA-256 signature verification.
+
+Requirements:
+- Validate the signature against the original request body.
+- Compare signatures safely.
+- Reject invalid signatures.
+- Do not process an event before successful verification.
+- Never log the webhook secret.
+- Never expose the secret in error responses.
+
+### 5.6 Delivery Identification and Idempotency
+
+The Dispatcher shall use the GitHub delivery identifier to identify repeated webhook deliveries.
+
+The integration must:
+- Record received delivery identifiers.
+- Detect previously processed deliveries.
+- Avoid duplicate lifecycle updates.
+- Persist relevant processing results.
+- Handle retries without corrupting experiment state.
+
+### 5.7 Event Processing
+
+After signature verification, the Dispatcher shall:
+
+1. Identify the event type.
+2. Validate the payload structure.
+3. Extract repository and workflow identifiers.
+4. Resolve the associated experiment using workflow correlation data.
+5. Process the execution event.
+6. Update experiment lifecycle information where appropriate.
+7. Record the delivery processing result.
+8. Trigger the necessary GitHub Check Run update.
+
+The webhook endpoint should acknowledge valid deliveries promptly. Longer-running reconciliation or scheduling work should not depend on holding the webhook HTTP request open.
+
+### 5.8 Error Handling
+
+The interface must distinguish:
+- Invalid signature.
+- Unsupported event type.
+- Invalid payload.
+- Unknown workflow correlation.
+- Duplicate delivery.
+- Temporary processing failure.
+
+Unknown or unrelated events must not cause arbitrary experiment status changes.
+
+## 6. IF-03: Dispatcher to GitHub API Interface
+
+### 6.1 Purpose
+
+This interface allows the Dispatcher to interact with GitHub programmatically.
+
+It is used for:
+- Child workflow dispatch.
+- Workflow and job state queries.
+- Runner-related information retrieval.
+- Check Run updates.
+- Workflow cancellation.
+
+### 6.2 Communication Model
+
+- Protocol: HTTPS.
+- API style: GitHub REST API, unless a specific operation requires another supported GitHub API.
+- Initiator: Dispatcher.
+- Receiver: GitHub API.
+- Authentication: Dedicated GitHub API credential.
+- Payload format: JSON where applicable.
+
+### 6.3 Authentication
+
+The Dispatcher shall use a dedicated GitHub API credential with the minimum permissions required.
+
+A GitHub App installation token or an appropriately scoped fine-grained credential may be used, depending on the selected deployment and repository configuration.
+
+Requirements:
+- The credential must be separate from the submission token.
+- Permissions must be limited to required repositories and operations.
+- Credential rotation must be possible.
+- Credentials must not be exposed in logs.
+- The integration must handle expired or revoked credentials.
+
+The final credential type and permissions must be documented before deployment.
+
+### 6.4 Workflow Dispatch
+
+The Dispatcher shall use the GitHub workflow dispatch operation to start an experiment execution workflow.
+
+Logical operation:
+
+`workflow_dispatch`
+
+The request must identify:
+- Repository.
+- Workflow reference.
+- Target ref or commit-compatible execution reference according to the chosen workflow design.
+- Exact commit SHA.
+- Experiment identifier.
+- Experiment execution path.
+- Selected runner label.
+- Required execution parameters.
+
+The workflow must use the exact submitted commit SHA for checkout, even if a different ref is used to trigger the workflow.
+
+The selected machine must be represented through a runner label that maps to the machine selected by the Scheduler.
+
+### 6.5 Workflow State Queries
+
+The Dispatcher shall retrieve workflow and job information required for scheduling and execution tracking.
+
+The integration may retrieve:
+- Workflow run status.
+- Workflow conclusion.
+- Workflow run identifier.
+- Workflow job status.
+- Job execution details.
+- Relevant runner information.
+
+Requirements:
+- Queries must be scoped to relevant repositories.
+- Pagination must be handled.
+- API failures must be detected.
+- Rate limits must be respected.
+- Returned information must be associated with the correct experiment where possible.
+
+### 6.6 Runner Information
+
+The Dispatcher shall retrieve runner information where available and relevant to machine assessment.
+
+Runner information may include:
+- Runner identity.
+- Runner labels.
+- Online or offline state.
+- Busy or idle state, where exposed by the API.
+
+GitHub runner state is not a replacement for Dispatcher reservations or UOP telemetry.
+
+### 6.7 GitHub Check Runs
+
+The Dispatcher shall create or update Check Runs associated with experiment submissions.
+
+Check Run information may include:
+- Experiment identifier.
+- Current lifecycle status.
+- Queue position.
+- Estimated waiting time.
+- Selected machine, where appropriate.
+- Execution result.
+- Relevant failure information.
+
+Requirements:
+- Check Run updates must be correlated with the submitted commit.
+- Updates must not expose secrets.
+- The displayed status must reflect Dispatcher-owned lifecycle information.
+- Repeated updates must not create unnecessary duplicate Check Runs.
+
+### 6.8 Workflow Cancellation
+
+The Dispatcher shall use the appropriate GitHub API operation to request cancellation of an associated workflow run.
+
+Requirements:
+- The target workflow run must be identified through persisted correlation data.
+- The Dispatcher must distinguish a cancellation request from confirmed cancellation.
+- API errors must be retained for operational inspection.
+- A cancellation request must not automatically release a machine reservation.
+
+### 6.9 API Rate Limits and Retry
+
+The integration shall:
+- Respect GitHub API rate limits.
+- Handle rate-limit responses.
+- Use bounded retries for transient errors.
+- Avoid aggressive repeated polling.
+- Preserve enough state to resume after temporary API unavailability.
+
+## 7. IF-04: Dispatcher to UOP API Interface
+
+### 7.1 Purpose
+
+This interface provides the Dispatcher with infrastructure information needed for resource-aware scheduling.
+
+UOP remains the authoritative observability platform.
+
+### 7.2 Communication Model
+
+- Protocol: HTTPS where supported by the deployment.
+- API style: Existing UOP HTTP API.
+- Initiator: Dispatcher.
+- Receiver: UOP.
+- Authentication: Dedicated UOP service credentials.
+- Payload format: Existing UOP API contract.
+
+### 7.3 Authentication
+
+The Dispatcher shall authenticate to UOP using a dedicated service identity.
+
+Requirements:
+- Credentials must be separate from GitHub credentials.
+- The identity must have only the permissions needed to retrieve relevant machine and telemetry information.
+- Credentials must not be logged.
+- Credential rotation must be possible.
+- Authentication failures must be detectable.
+
+### 7.4 Required Information
+
+The Dispatcher must be able to retrieve the information needed for resource assessment.
+
+Logical information categories:
+
+**Machine Inventory**
+- Machine or monitor identity.
+- Machine-to-monitor association.
+- Relevant machine metadata.
+
+**Telemetry**
+- Resource utilization.
+- Resource availability indicators.
+- Machine health information.
+- Observation timestamps.
+- Data freshness information.
+
+The actual metrics and field names must be taken from the existing UOP implementation.
+
+Do not introduce fictional UOP endpoints or assume that a particular metric is already available.
+
+### 7.5 Machine Identification
+
+The Dispatcher shall maintain a mapping between:
+
+- Internal Machine ID.
+- UOP Monitor ID.
+- GitHub self-hosted runner label.
+
+The UOP Monitor ID identifies the telemetry source. The GitHub runner label identifies the execution target.
+
+These identifiers must not be treated as interchangeable.
+
+### 7.6 Telemetry Freshness
+
+The Dispatcher shall consider the age of telemetry when evaluating machine eligibility.
+
+Requirements:
+- Telemetry responses must retain their observation timestamps.
+- Stale data must be detectable.
+- Missing data must not be interpreted as zero utilization.
+- The scheduling policy must define how stale telemetry affects eligibility.
+- The system must be able to distinguish unavailable telemetry from a healthy machine.
+
+The maximum permitted telemetry age must be defined during scheduling design.
+
+### 7.7 UOP Integration Failure
+
+The integration must handle:
+- Connection failures.
+- Authentication failures.
+- Invalid responses.
+- Missing monitor data.
+- Stale telemetry.
+- Temporary UOP unavailability.
+
+The Dispatcher must not allocate a machine when required resource information is missing and the safety policy requires that information.
+
+### 7.8 Data Ownership
+
+The Dispatcher shall retrieve UOP data through its API.
+
+It must not:
+- Connect directly to UOP PostgreSQL.
+- Modify UOP observation records.
+- Duplicate UOP's entire telemetry database.
+- Become the authoritative owner of monitor inventory.
+
+## 8. IF-05: GitHub Actions Execution Interface
+
+### 8.1 Purpose
+
+This interface defines how experiment execution is delivered to research machines.
+
+The Dispatcher does not execute experiment scripts directly.
+
+GitHub Actions remains responsible for workflow execution.
+
+### 8.2 Execution Workflow
+
+The execution workflow shall receive the information required to identify and run an experiment.
+
+Logical inputs:
+- Experiment ID.
+- Repository reference.
+- Exact commit SHA.
+- Experiment path.
+- Execution configuration.
+- Selected runner label.
+
+The exact workflow input names must be defined in the repository workflow contract.
+
+### 8.3 Runner Selection
+
+The workflow must use the runner label associated with the machine selected by the Dispatcher.
+
+Requirements:
+- Runner labels must be configured consistently.
+- The machine mapping must be valid.
+- A workflow must not silently fall back to an arbitrary machine.
+- Runner unavailability must remain visible through GitHub workflow state.
+- The Dispatcher must reconcile the workflow state with its machine reservation.
+
+### 8.4 Repository Checkout
+
+The execution workflow shall check out the exact submitted commit.
+
+Requirements:
+- The workflow must not simply check out the latest default branch revision.
+- The commit SHA must come from the persisted experiment submission.
+- The executed revision must be identifiable after completion.
+
+### 8.5 Experiment Execution
+
+The workflow shall execute the configured experiment entry point.
+
+Requirements:
+- The experiment path must be validated.
+- The execution environment must be available on the selected research machine.
+- Python and any required CUDA environment must be configured on the machine.
+- The workflow must propagate execution success or failure to GitHub Actions.
+- The Dispatcher must obtain the final execution state through GitHub integration.
+
+The Dispatcher must not introduce a local Python execution subsystem.
+
+### 8.6 Execution Result
+
+The workflow must produce sufficient information for the Dispatcher to identify:
+- Successful completion.
+- Failed execution.
+- Cancelled execution.
+- Workflow execution identity.
+
+Detailed scientific outputs remain in the repository's or research team's designated storage. The Dispatcher is not intended to become an experiment artifact repository.
+
+## 9. IF-06: Researcher Status Interface
+
+### 9.1 Purpose
+
+This interface allows researchers to follow experiment submission and execution without introducing a separate web application.
+
+### 9.2 Delivery Mechanism
+
+Use GitHub Checks and workflow status information.
+
+The Dispatcher publishes status information through the GitHub API.
+
+### 9.3 Information to Display
+
+Where applicable, the interface should display:
+- Submission accepted or rejected.
+- Experiment identifier.
+- Current experiment status.
+- Queue position.
+- Estimated waiting time.
+- Selected machine.
+- Execution started.
+- Execution completed.
+- Execution failed.
+- Cancellation outcome.
+
+### 9.4 Status Consistency
+
+The status shown to the researcher must originate from the Dispatcher lifecycle state.
+
+GitHub workflow status may be displayed as supporting execution information, but it must not replace the authoritative experiment lifecycle status.
+
+### 9.5 Access Restrictions
+
+A researcher must not be able to cancel another researcher's experiment through this interface.
+
+The Dispatcher must independently verify ownership and authorization.
+
+## 10. IF-07: Dispatcher Administration Interface
+
+### 10.1 Purpose
+
+This interface provides the Infrastructure Administrator with operational control over the scheduling platform.
+
+It is not a replacement for UOP.
+
+### 10.2 Required Operations
+
+The interface must support:
+- Listing registered experiments.
+- Inspecting experiment lifecycle state.
+- Inspecting queue contents and ordering.
+- Inspecting machine assignments.
+- Inspecting active reservations.
+- Inspecting workflow correlation.
+- Inspecting scheduling decisions.
+- Requesting cancellation of any experiment.
+- Inspecting unresolved cancellation requests.
+- Inspecting relevant integration failures.
+
+### 10.3 Authentication and Authorization
+
+Administrative operations must require administrator authentication.
+
+Requirements:
+- Administrative operations must not be exposed as unauthenticated public endpoints.
+- The Dispatcher must enforce administrator permissions.
+- Researcher authorization must not grant administrative access.
+- Administrative actions must be recorded where relevant.
+
+### 10.4 Interface Style
+
+The administration interface may be implemented as protected HTTP API operations.
+
+A separate web frontend is not required by the initial architecture.
+
+The administrator uses:
+- UOP for infrastructure observability.
+- Dispatcher administration operations for experiment and queue management.
+- GitHub for repository and workflow-level inspection when necessary.
+
+## 11. IF-08: Dispatcher Internal Application Interfaces
+
+### 11.1 Purpose
+
+This section defines logical internal interfaces between Dispatcher responsibilities.
+
+The interfaces may be implemented as Python modules, classes, services, or other appropriate application-level boundaries.
+
+They do not require separate network services.
+
+### 11.2 Submission to Lifecycle Management
+
+Submission processing provides validated experiment metadata to lifecycle management.
+
+Logical input:
+- Validated submission.
+- Submission identity.
+- Requester reference.
+
+Logical output:
+- Experiment identifier.
+- Initial lifecycle state.
+- Persistence result.
+
+### 11.3 Lifecycle Management to Scheduler
+
+Lifecycle management provides:
+- Queued experiments.
+- Experiment requirements.
+- Current lifecycle information.
+- Relevant machine reservation information.
+
+The Scheduler returns:
+- Scheduling decision.
+- Selected machine.
+- Reservation information.
+- Deferred scheduling result.
+
+### 11.4 Scheduler to Telemetry Integration
+
+The Scheduler requests resource assessment data.
+
+The resource assessment responsibility combines:
+- UOP telemetry.
+- GitHub runner and execution facts.
+- Dispatcher reservations.
+
+It returns normalized information for machine selection.
+
+### 11.5 Scheduler to GitHub Integration
+
+After a machine is reserved, the Scheduler provides the dispatch integration with:
+- Experiment identity.
+- Repository and commit.
+- Experiment execution reference.
+- Selected runner label.
+- Required execution parameters.
+
+The GitHub integration returns dispatch and correlation information.
+
+### 11.6 Execution Tracking to Lifecycle Management
+
+Execution tracking provides:
+- Workflow status updates.
+- Job status information.
+- Completion and failure information.
+- Cancellation outcomes.
+- Reconciliation results.
+
+Lifecycle management remains responsible for the authoritative experiment status.
+
+Execution tracking must not maintain an independent competing lifecycle state.
+
+### 11.7 Administration to Lifecycle Management
+
+Administration operations request:
+- Experiment information.
+- Queue information.
+- Cancellation operations.
+- Operational inspection data.
+
+Authorization must be enforced before performing privileged operations.
+
+## 12. IF-09: Dispatcher Persistence Interface
+
+### 12.1 Purpose
+
+This interface defines how Dispatcher processes access persistent state.
+
+### 12.2 Technology
+
+- Database: SQLite.
+- Owner: Dispatcher.
+- Access: Internal application persistence layer.
+
+### 12.3 Required Persistent Information
+
+The persistence interface must support storage and retrieval of:
+- Experiment records.
+- Submission metadata.
+- Current lifecycle status.
+- Queue ordering information.
+- Lifecycle history.
+- Scheduling decisions.
+- Machine reservations.
+- Experiment-to-machine mappings.
+- GitHub workflow correlation.
+- Webhook delivery identifiers and processing state.
+- Relevant cancellation information.
+
+### 12.4 Consistency Requirements
+
+- Accepted submissions must be persisted before acknowledgement.
+- Scheduling reservations must be persisted before dispatch.
+- Lifecycle updates must be durable.
+- Concurrent scheduling operations must not create conflicting reservations.
+- Webhook processing must support idempotency.
+- Recovery after restart must use persisted state.
+
+The final database schema and transaction boundaries belong in the persistence and class design.
+
+## 13. Error Handling Across Interfaces
+
+All interfaces must use consistent failure-handling principles.
+
+### 13.1 Authentication Errors
+
+Examples:
+- Missing submission token.
+- Invalid webhook signature.
+- Expired GitHub API credential.
+- Invalid UOP service credentials.
+- Unauthorized administrative request.
+
+Expected behavior:
+- Reject the operation.
+- Avoid exposing secrets.
+- Record enough diagnostic information for authorized troubleshooting.
+
+### 13.2 Validation Errors
+
+Examples:
+- Missing commit SHA.
+- Invalid experiment path.
+- Missing machine mapping.
+- Invalid webhook payload.
+- Unsupported execution configuration.
+
+Expected behavior:
+- Reject invalid input.
+- Return a useful error classification.
+- Avoid creating incomplete persistent records.
+
+### 13.3 Temporary Integration Errors
+
+Examples:
+- GitHub API unavailable.
+- UOP API unavailable.
+- Network interruption.
+- GitHub rate limiting.
+- Temporary database access failure.
+
+Expected behavior:
+- Detect the failure.
+- Apply bounded retry where safe.
+- Preserve relevant state.
+- Avoid duplicate execution.
+- Make unresolved operations visible to the administrator.
+
+### 13.4 Uncertain Execution State
+
+An external API timeout does not prove that a workflow dispatch or cancellation failed.
+
+The Dispatcher must distinguish:
+- Request definitely rejected.
+- Request accepted.
+- Request outcome unknown.
+
+For an unknown outcome, the Dispatcher must reconcile with GitHub before repeating an operation that could create duplicate execution or release a reservation unsafely.
+
+## 14. Interface Security Requirements
+
+### 14.1 Separate Credentials
+
+Use separate credentials for:
+
+1. GitHub Actions to Dispatcher submission.
+2. GitHub webhook signature verification.
+3. Dispatcher to GitHub API.
+4. Dispatcher to UOP API.
+5. Dispatcher administration access.
+
+### 14.2 Transport Security
+
+- Publicly reachable interfaces must use HTTPS.
+- TLS certificates must be valid and maintained.
+- Secrets must not be transmitted through URL query parameters.
+- Credentials must not be written to ordinary logs.
+- Administrative operations must be protected.
+
+### 14.3 Least Privilege
+
+Each integration identity must receive only the permissions required for its operations.
+
+The Dispatcher GitHub credential must not have unnecessary organization-wide privileges.
+
+The UOP service identity must not have write access when read-only access is sufficient.
+
+### 14.4 Input Validation
+
+The Dispatcher must validate:
+- Request bodies.
+- Identifiers.
+- Repository references.
+- Commit SHA values.
+- Execution paths.
+- Workflow correlation data.
+- Webhook event payloads.
+
+External payloads must not be treated as trusted instructions.
+
+## 15. Interface Traceability
+
+| Interface | Related Requirements | Related Diagrams |
+|---|---|---|
+| IF-01 Submission | FR-001 to FR-008 | DFD-02, BPMN Submission |
+| IF-02 Webhook | FR-033 to FR-035 | DFD-06, BPMN Execution Tracking |
+| IF-03 GitHub API | FR-027, FR-031 to FR-040, FR-048 to FR-050 | DFD-06, Sequence Diagrams |
+| IF-04 UOP API | FR-015 to FR-020, FR-051 | DFD-04, Scheduling Diagrams |
+| IF-05 Execution | FR-027 to FR-032 | DFD-06, BPMN Dispatch |
+| IF-06 Researcher Status | FR-039, FR-041, FR-042, FR-045 | DFD-07, Use Cases |
+| IF-07 Administration | FR-043, FR-044, FR-046, FR-053, FR-060 | DFD-07, Use Cases |
+| IF-08 Internal Interfaces | FR-009 to FR-040 | Class and Sequence Diagrams |
+| IF-09 Persistence | FR-006, FR-010, FR-014, FR-024, FR-031, FR-035, FR-055 | DFD-03, Class Diagrams |
+
+## 16. Items to Confirm Before Implementation
+
+The following interface details require verification or an explicit design decision:
+
+1. Exact GitHub Actions submission request schema.
+2. Exact Submission API URL and response schema.
+3. Submission authentication token provisioning and rotation.
+4. Duplicate-submission and idempotency behavior.
+5. GitHub App versus fine-grained credential selection.
+6. Required GitHub API permissions.
+7. Exact GitHub webhook event subscriptions.
+8. Webhook event payload versions and correlation fields.
+9. Exact UOP API endpoints and DTOs.
+10. UOP service authentication mechanism.
+11. Available UOP telemetry metrics.
+12. Exact runner label naming convention.
+13. Exact execution workflow input names.
+14. GitHub Check Run creation and update policy.
+15. Administrator authentication mechanism.
+16. Administration API operations and authorization policy.
+17. HTTP retry and timeout configuration.
+18. Polling and reconciliation intervals.
+
+Do not invent API paths, DTO names, or metric identifiers when the actual integration contracts have not been verified.
+
+## 17. Final Interface Baseline
+
+The initial platform shall implement the following essential interfaces:
+
+- IF-01: GitHub Actions to Dispatcher Submission API.
+- IF-02: GitHub to Dispatcher Webhook API.
+- IF-03: Dispatcher to GitHub API.
+- IF-04: Dispatcher to UOP API.
+- IF-05: GitHub Actions Execution Interface.
+- IF-06: Researcher Status Interface through GitHub.
+- IF-07: Dispatcher Administration Interface.
+- IF-08: Internal Dispatcher Application Interfaces.
+- IF-09: Dispatcher SQLite Persistence Interface.
+
+These interfaces must preserve the agreed system ownership boundaries:
+
+- Dispatcher owns experiment lifecycle, queue, scheduling decisions, and reservations.
+- GitHub owns repository and workflow execution information.
+- UOP owns monitor inventory and infrastructure telemetry.
+- GitHub Actions executes experiments on the selected self-hosted runners.
+
+The final implementation may refine endpoint paths, schemas, and internal module boundaries, but it must not introduce additional independent scheduling, execution, or observability systems.

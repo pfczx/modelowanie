@@ -1,0 +1,1292 @@
+# BPMN PROCESS SPECIFICATION
+## Experiment Scheduling Platform
+
+**Document:** BPMN Process Modeling Specification  
+**Project:** Experiment Scheduling Platform  
+
+
+---
+
+# 1. PURPOSE
+
+This document defines the BPMN process model for the Experiment Scheduling Platform.
+
+The model describes the operational workflows required to submit, schedule, execute, monitor and cancel research experiments using a shared pool of research machines.
+
+It also describes infrastructure administration, failure handling and recovery.
+
+The BPMN model must be consistent with the agreed target architecture:
+
+- GitHub Actions for experiment submission and execution orchestration.
+- FastAPI Dispatcher as the central scheduling and lifecycle management application.
+- UOP as the existing infrastructure observability platform.
+- SQLite as Dispatcher persistence.
+- PostgreSQL as UOP persistence.
+- GitHub API and webhooks for workflow coordination and tracking.
+- Self-hosted GitHub Actions Runners on research machines.
+- UOP Agents on research machines.
+
+BPMN diagrams describe process behaviour. They do not introduce new runtime components or change the technical architecture.
+
+# 2. MODELING SCOPE
+
+The model must cover:
+
+1. Experiment Submission Process.
+2. Experiment Scheduling Process.
+3. Experiment Dispatch and Execution Process.
+4. Execution Tracking Process.
+5. Failure and Recovery Process.
+6. Experiment Cancellation Process.
+7. Infrastructure Administration Process.
+8. Dispatcher Restart and Reconciliation Process.
+
+Each process should have a dedicated BPMN diagram.
+
+Processes may reference each other through Message Flows or clearly defined process interactions.
+
+Avoid creating one enormous diagram containing every activity in the platform.
+
+# 3. PARTICIPANTS AND POOLS
+
+Use BPMN Pools to represent independent participants or systems that have their own process behaviour.
+
+## 3.1 Researcher
+
+A human participant who submits experiment code and can cancel their own experiments.
+
+The Researcher:
+
+- Pushes code to GitHub.
+- Supplies experiment metadata through the repository/workflow convention.
+- Monitors experiment status through GitHub.
+- Requests cancellation of owned experiments.
+
+## 3.2 Infrastructure Administrator
+
+A human participant responsible for infrastructure and platform administration.
+
+The Infrastructure Administrator:
+
+- Inspects infrastructure through UOP.
+- Inspects queue and reservations through Dispatcher administrative operations.
+- Investigates failures.
+- Cancels any experiment.
+- Performs operational interventions.
+
+IMPORTANT:
+
+The Infrastructure Administrator is the same entity represented as both a stakeholder and a human actor elsewhere in the architecture.
+
+Do not create a second administrator participant.
+
+## 3.3 GitHub
+
+External platform responsible for:
+
+- Repository events.
+- GitHub Actions workflows.
+- Workflow dispatch.
+- Self-hosted runner coordination.
+- Workflow and job state.
+- Webhooks.
+- Check Runs.
+
+GitHub should be represented as a separate Pool when its independent process behaviour is relevant.
+
+## 3.4 Dispatcher
+
+The FastAPI application responsible for:
+
+- Submission handling.
+- Queue management.
+- Scheduling.
+- Machine reservations.
+- GitHub integration.
+- Execution tracking.
+- Cancellation.
+- Reconciliation.
+
+Dispatcher owns the authoritative experiment lifecycle.
+
+## 3.5 UOP
+
+The existing observability platform responsible for:
+
+- Machine monitor inventory.
+- Telemetry collection.
+- Observation storage.
+- Telemetry API.
+
+UOP does not schedule experiments.
+
+## 3.6 Research Machine
+
+Represents the physical or virtual machine where experiments execute.
+
+It contains:
+
+- UOP Agent.
+- Self-hosted GitHub Actions Runner.
+- Python execution environment.
+- CUDA environment where applicable.
+
+The Management Host is also a Research Machine.
+
+# 4. GLOBAL BPMN MODELING RULES
+
+1. Use BPMN 2.0 notation.
+2. Use Pools for independent participants.
+3. Use Lanes for responsibilities inside a participant where appropriate.
+4. Use Sequence Flows only inside a Pool.
+5. Use Message Flows between separate Pools.
+6. Use Exclusive Gateways for mutually exclusive decisions.
+7. Use Parallel Gateways only for genuinely parallel execution.
+8. Use Event-Based Gateways only when the process waits for competing events.
+9. Use Timer Events for scheduled polling or reconciliation.
+10. Use Error Events or explicit exception paths for failures.
+11. Use Data Objects for important information exchanged between activities.
+12. Use Data Stores for persistent information where useful.
+13. Use Message Events to represent external communication.
+14. Use Boundary Events when an activity can be interrupted by an event.
+15. Label gateway conditions clearly.
+16. Avoid using gateways as generic connectors.
+17. Do not mix Sequence Flow and Message Flow.
+18. Do not model implementation details that do not affect process behaviour.
+19. Use consistent activity names across all diagrams.
+20. Keep process boundaries explicit.
+
+# 5. EXPERIMENT LIFECYCLE
+
+Dispatcher owns the following experiment statuses:
+
+| Status | Meaning |
+|---|---|
+| TO_DECIDE | Submission accepted, awaiting scheduling |
+| SCHEDULED | Machine selected and reservation created |
+| QUEUED | Child workflow dispatched, awaiting runner execution |
+| RUNNING | Experiment execution started |
+| COMPLETED | Experiment completed successfully |
+| FAILED | Experiment or unrecoverable processing failure |
+| CANCELLED | Cancellation completed |
+
+Do not create additional lifecycle statuses in BPMN.
+
+GitHub workflow status is external information and must remain distinct from Dispatcher lifecycle status.
+
+A successful workflow dispatch does not mean that experiment execution has started.
+
+# 6. PROCESS 01 — EXPERIMENT SUBMISSION
+
+## 6.1 Objective
+
+Model how a Researcher submits an experiment through GitHub and how Dispatcher accepts and persists it.
+
+## 6.2 Pools and Lanes
+
+Pool 1: Researcher.
+
+Pool 2: GitHub.
+
+Suggested GitHub lanes:
+
+- Repository.
+- GitHub Actions Submission Workflow.
+
+Pool 3: Dispatcher.
+
+Suggested Dispatcher lanes:
+
+- Submission API.
+- Queue Management.
+
+## 6.3 Start Event
+
+Researcher pushes a commit to the configured GitHub repository.
+
+Use a Message Start Event or equivalent event representation for the repository-triggered workflow, depending on the selected pool structure.
+
+## 6.4 Main Flow
+
+1. Researcher pushes experiment code.
+2. GitHub detects repository event.
+3. GitHub triggers submission workflow.
+4. GitHub Actions starts a job on a GitHub-hosted runner.
+5. Workflow reads experiment metadata.
+6. Workflow collects repository identity.
+7. Workflow collects commit SHA.
+8. Workflow collects experiment path.
+9. Workflow collects script reference.
+10. Workflow collects declared execution requirements.
+11. Workflow prepares submission request.
+12. Workflow sends HTTPS POST to Dispatcher.
+13. Dispatcher authenticates Bearer token.
+14. Dispatcher validates metadata.
+15. Dispatcher checks submission identity and idempotency.
+16. Dispatcher creates experiment record in SQLite.
+17. Dispatcher assigns status TO_DECIDE.
+18. Dispatcher returns submission response.
+19. GitHub Actions records submission result.
+20. GitHub Check Run is created or updated.
+21. Researcher can inspect submission status.
+
+## 6.5 Gateways
+
+**G1 — Submission authenticated?**
+
+- Yes: continue validation.
+- No: reject request.
+
+**G2 — Metadata valid?**
+
+- Yes: continue.
+- No: return validation error.
+
+**G3 — Submission already exists?**
+
+- No: create new experiment.
+- Yes: handle idempotently and return the existing result or duplicate response according to the agreed contract.
+
+**G4 — Dispatcher accepted submission?**
+
+- Yes: report successful submission.
+- No: report submission failure.
+
+## 6.6 Exception Paths
+
+- Invalid Bearer token.
+- Missing metadata.
+- Invalid metadata.
+- Duplicate submission.
+- Dispatcher unavailable.
+- SQLite persistence failure.
+- Network timeout.
+- Submission response lost.
+
+A retry must not create duplicate experiment records.
+
+## 6.7 End Events
+
+Successful submission:
+
+- Experiment persisted.
+- Status TO_DECIDE.
+- Submission workflow reports acceptance.
+
+Failed submission:
+
+- Submission workflow reports failure.
+- No invalid experiment is accepted.
+
+## 6.8 Data Objects
+
+- GitHub Commit.
+- Experiment Metadata.
+- Submission Request.
+- Experiment Record.
+- Experiment ID.
+- Submission Response.
+
+## 6.9 Important Constraint
+
+The POST request is initiated by GitHub Actions.
+
+It is not a GitHub webhook.
+
+---
+
+# 7. PROCESS 02 — EXPERIMENT SCHEDULING
+
+## 7.1 Objective
+
+Model how Dispatcher evaluates pending experiments and selects a suitable research machine.
+
+## 7.2 Pools and Lanes
+
+Pool 1: Dispatcher.
+
+Lanes:
+
+- Queue Management.
+- Scheduler.
+- Telemetry Client.
+- GitHub Integration.
+
+Pool 2: UOP.
+
+Lanes:
+
+- Telemetry API.
+- Monitor and Observation Data.
+
+Pool 3: GitHub.
+
+Pool 4: Research Machine Pool.
+
+Represent individual machines as candidate resources or use a collapsed subprocess when detailed machine evaluation is unnecessary.
+
+## 7.3 Start Event
+
+Timer Start Event or internal scheduling trigger.
+
+A scheduling cycle may also be initiated when new work becomes eligible.
+
+The exact scheduling trigger and cycle interval are TO CONFIRM.
+
+## 7.4 Main Flow
+
+1. Dispatcher starts scheduling cycle.
+2. Queue Management retrieves pending experiments.
+3. Scheduler retrieves machine configuration.
+4. Scheduler retrieves machine-to-runner mappings.
+5. Scheduler retrieves machine-to-UOP-monitor mappings.
+6. Telemetry Client requests current telemetry from UOP.
+7. UOP returns monitor and observation information.
+8. GitHub Integration queries runner state.
+9. GitHub Integration queries relevant workflow and job state.
+10. Queue Management provides active Dispatcher reservations.
+11. Scheduler combines all available information.
+12. Scheduler evaluates machine suitability.
+13. Scheduler ranks suitable candidates.
+14. Scheduler selects a candidate machine.
+15. Queue Management attempts transactional reservation.
+16. Queue Management persists reservation in SQLite.
+17. Queue Management changes experiment status to SCHEDULED.
+
+## 7.5 Gateways
+
+**G1 — Pending experiments available?**
+
+- Yes: evaluate pending work.
+- No: finish scheduling cycle.
+
+**G2 — Required telemetry available and sufficiently fresh?**
+
+- Yes: continue evaluation.
+- No: apply safe policy for missing or stale telemetry.
+
+**G3 — Suitable machine available?**
+
+- Yes: select candidate.
+- No: retain experiment in waiting state and finish evaluation.
+
+**G4 — Reservation successful?**
+
+- Yes: persist scheduling decision.
+- No: re-evaluate candidates or retry safely.
+
+## 7.6 Exception Paths
+
+- UOP API unavailable.
+- Telemetry stale.
+- GitHub API unavailable.
+- Runner information incomplete.
+- No suitable machine.
+- Reservation conflict.
+- SQLite unavailable.
+
+A failure to obtain reliable scheduling information must not produce an unsafe reservation.
+
+## 7.7 End Events
+
+Successful scheduling:
+
+- Machine selected.
+- Reservation persisted.
+- Experiment status SCHEDULED.
+
+Waiting:
+
+- No machine selected.
+- Experiment remains eligible for a later scheduling cycle.
+
+## 7.8 Data Objects
+
+- Pending Experiment.
+- Experiment Requirements.
+- Machine Configuration.
+- Machine Mapping.
+- Telemetry Snapshot.
+- GitHub Runner State.
+- GitHub Workflow/Job State.
+- Active Reservation.
+- Scheduling Decision.
+- Machine Reservation.
+
+## 7.9 Important Constraints
+
+Scheduling must consider:
+
+1. Infrastructure telemetry from UOP.
+2. GitHub runner and workflow/job state.
+3. Dispatcher-owned machine reservations.
+
+Do not implement an arbitrary fixed maximum number of concurrent jobs per machine as the primary scheduling policy.
+
+The goal is effective throughput while protecting machine resources.
+
+UOP telemetry does not provide hard resource isolation.
+
+---
+
+# 8. PROCESS 03 — EXPERIMENT DISPATCH AND EXECUTION
+
+## 8.1 Objective
+
+Model how a scheduled experiment is dispatched to GitHub Actions and executed on a selected research machine.
+
+## 8.2 Pools and Lanes
+
+Pool 1: Dispatcher.
+
+Lanes:
+
+- Queue Management.
+- GitHub Integration.
+
+Pool 2: GitHub.
+
+Lanes:
+
+- GitHub API.
+- GitHub Actions.
+- Runner Coordination.
+
+Pool 3: Research Machine.
+
+Lanes:
+
+- Self-hosted Runner.
+- Execution Environment.
+
+## 8.3 Start Event
+
+Experiment has status SCHEDULED and a valid machine reservation.
+
+## 8.4 Main Flow
+
+1. Dispatcher retrieves experiment.
+2. Dispatcher retrieves machine reservation.
+3. GitHub Integration prepares workflow dispatch parameters.
+4. Parameters include:
+   - Experiment ID.
+   - Commit SHA.
+   - Experiment path.
+   - Script reference.
+   - Selected runner label.
+5. Dispatcher calls GitHub workflow_dispatch API.
+6. GitHub accepts or rejects the dispatch request.
+7. Dispatcher stores workflow correlation information when available.
+8. Dispatcher changes experiment status to QUEUED after successful dispatch.
+9. GitHub creates child workflow.
+10. GitHub Actions searches for matching self-hosted runner.
+11. Selected runner accepts job.
+12. Runner checks out exact commit SHA.
+13. Runner prepares execution environment.
+14. Runner executes experiment script.
+15. GitHub records job result.
+16. GitHub emits relevant workflow/job events.
+
+## 8.5 Gateways
+
+**G1 — Workflow dispatch accepted?**
+
+- Yes: record workflow correlation.
+- No: enter dispatch failure handling.
+
+**G2 — Matching runner available?**
+
+- Yes: runner accepts job.
+- No: workflow remains waiting or fails according to GitHub behaviour.
+
+**G3 — Execution started?**
+
+- Yes: Dispatcher can transition experiment to RUNNING after reliable evidence.
+- No: retain appropriate non-running state.
+
+**G4 — Execution successful?**
+
+- Yes: GitHub reports success.
+- No: GitHub reports failure.
+
+## 8.6 Exception Paths
+
+- GitHub API rejects dispatch.
+- GitHub API times out with uncertain outcome.
+- Child workflow is accepted but no runner is available.
+- Runner becomes unavailable.
+- Repository checkout fails.
+- Environment preparation fails.
+- Experiment script fails.
+- Execution is cancelled.
+
+## 8.7 End Events
+
+Successful execution:
+
+- GitHub records successful workflow/job outcome.
+- Dispatcher later records COMPLETED.
+
+Failed execution:
+
+- GitHub records failure.
+- Dispatcher later records FAILED.
+
+## 8.8 Data Objects
+
+- Experiment Record.
+- Machine Reservation.
+- Workflow Dispatch Request.
+- Workflow Run ID.
+- Runner Label.
+- Commit SHA.
+- Execution Environment.
+- Experiment Result.
+
+## 8.9 Important Constraints
+
+- Dispatcher does not execute experiment scripts.
+- Dispatcher does not directly command a research machine to execute a script.
+- GitHub Actions coordinates execution.
+- The runner checks out the exact requested commit.
+- workflow_dispatch acceptance does not prove execution has started.
+- Do not mark the experiment RUNNING before execution has reliably started.
+
+---
+
+# 9. PROCESS 04 — EXECUTION TRACKING
+
+## 9.1 Objective
+
+Model how Dispatcher receives GitHub execution events and updates experiment status and researcher visibility.
+
+## 9.2 Pools and Lanes
+
+Pool 1: GitHub.
+
+Pool 2: Dispatcher.
+
+Lanes:
+
+- Webhook Endpoint.
+- Execution Tracking.
+- Queue Management.
+- GitHub Integration.
+
+Pool 3: Researcher.
+
+## 9.3 Start Event
+
+GitHub sends a relevant workflow or job webhook event.
+
+## 9.4 Main Flow
+
+1. GitHub generates workflow/job event.
+2. GitHub sends webhook to Dispatcher.
+3. Dispatcher receives raw payload.
+4. Dispatcher retrieves signature header.
+5. Dispatcher verifies HMAC signature.
+6. Dispatcher identifies event type.
+7. Dispatcher identifies delivery ID.
+8. Dispatcher checks duplicate delivery.
+9. Dispatcher parses relevant workflow/job information.
+10. Dispatcher correlates event with experiment.
+11. Execution Tracking evaluates current experiment state.
+12. Queue Management validates lifecycle transition.
+13. Queue Management persists valid state update.
+14. GitHub Integration updates Check Run.
+15. Researcher can inspect current status.
+
+## 9.5 Gateways
+
+**G1 — Signature valid?**
+
+- Yes: continue.
+- No: reject webhook.
+
+**G2 — Delivery already processed?**
+
+- No: continue.
+- Yes: ignore duplicate.
+
+**G3 — Experiment correlation found?**
+
+- Yes: continue processing.
+- No: retain information for investigation or reconciliation.
+
+**G4 — Lifecycle transition valid?**
+
+- Yes: persist update.
+- No: ignore stale/out-of-order information or reconcile against GitHub facts.
+
+## 9.6 Exception Paths
+
+- Invalid signature.
+- Missing required payload information.
+- Duplicate delivery.
+- Unknown workflow run.
+- Unknown experiment correlation.
+- Out-of-order events.
+- SQLite persistence failure.
+- GitHub API unavailable during Check Run update.
+
+## 9.7 End Events
+
+- Experiment state updated.
+- Check Run updated.
+- Duplicate event ignored safely.
+- Invalid event rejected.
+- Unresolved event retained for reconciliation.
+
+## 9.8 Data Objects
+
+- Webhook Payload.
+- HMAC Signature.
+- Delivery ID.
+- Workflow Run ID.
+- Job ID.
+- Experiment ID.
+- Experiment Lifecycle State.
+- Check Run Update.
+
+## 9.9 Important Constraints
+
+Webhook processing must be idempotent.
+
+A duplicate webhook must not produce duplicate state changes.
+
+Execution Tracking coordinates updates through Queue Management; it does not own independent experiment lifecycle state.
+
+---
+
+# 10. PROCESS 05 — FAILURE HANDLING AND RECOVERY
+
+## 10.1 Objective
+
+Model the handling of operational failures across submission, scheduling, dispatch, execution and tracking.
+
+## 10.2 Pools and Lanes
+
+Pool 1: Dispatcher.
+
+Lanes:
+
+- Queue Management.
+- Scheduler.
+- GitHub Integration.
+- Execution Tracking.
+
+Pool 2: GitHub.
+
+Pool 3: UOP.
+
+Pool 4: Research Machine.
+
+Pool 5: Infrastructure Administrator.
+
+## 10.3 Start Event
+
+An operational failure is detected by Dispatcher, GitHub, UOP or an administrator.
+
+## 10.4 Main Flow
+
+1. Detect failure.
+2. Identify affected experiment or machine.
+3. Retrieve current experiment state.
+4. Retrieve relevant reservation information.
+5. Retrieve GitHub workflow/job state where available.
+6. Retrieve UOP telemetry where relevant.
+7. Classify failure.
+8. Determine whether execution may still be active.
+9. Determine whether reservation remains valid.
+10. Select recovery strategy.
+11. Apply safe state update.
+12. Retry, retain, replan or fail according to the situation.
+13. Record recovery outcome.
+14. Update GitHub Check Run where applicable.
+15. Request administrator intervention if automatic recovery is unsafe.
+
+## 10.5 Failure Categories
+
+**Submission failure**
+
+- Authentication failure.
+- Invalid metadata.
+- Dispatcher unavailable.
+- Persistence failure.
+
+**Scheduling failure**
+
+- UOP unavailable.
+- Stale telemetry.
+- GitHub API unavailable.
+- No suitable machine.
+- Reservation conflict.
+
+**Dispatch failure**
+
+- workflow_dispatch rejected.
+- Uncertain dispatch result.
+- Child workflow not progressing.
+
+**Execution failure**
+
+- Script failure.
+- Runner failure.
+- Machine failure.
+- Environment preparation failure.
+
+**Tracking failure**
+
+- Missed webhook.
+- Duplicate webhook.
+- Out-of-order event.
+- GitHub API unavailable.
+
+## 10.6 Gateways
+
+**G1 — Is experiment execution active?**
+
+- Yes: avoid releasing reservation prematurely.
+- No: continue recovery assessment.
+
+**G2 — Can execution safely continue?**
+
+- Yes: retain execution and reservation.
+- No: request cancellation or handle failure.
+
+**G3 — Is a safe retry possible?**
+
+- Yes: retry with idempotency and execution correlation safeguards.
+- No: stop retrying and escalate.
+
+**G4 — Is the machine usable?**
+
+- Yes: retain or reassign according to current state.
+- No: avoid new assignments and safely replan affected work.
+
+## 10.7 Important Constraints
+
+The system must never start a second copy of an experiment simply because the outcome of an earlier dispatch request is uncertain.
+
+An experiment must not be marked CANCELLED without confirmation that cancellation completed.
+
+A reservation must not be released while the corresponding experiment may still be executing.
+
+## 10.8 End Events
+
+- Automatic recovery completed.
+- Experiment marked FAILED.
+- Experiment safely cancelled.
+- Experiment retained for further investigation.
+- Administrator intervention required.
+
+## 10.9 Data Objects
+
+- Failure Information.
+- Experiment Record.
+- Machine Reservation.
+- Workflow State.
+- Telemetry Snapshot.
+- Recovery Decision.
+- Recovery Result.
+
+---
+
+# 11. PROCESS 06 — EXPERIMENT CANCELLATION
+
+## 11.1 Objective
+
+Model cancellation initiated by Researcher or Infrastructure Administrator.
+
+## 11.2 Pools and Lanes
+
+Pool 1: Researcher.
+
+Pool 2: Infrastructure Administrator.
+
+Pool 3: Dispatcher.
+
+Lanes:
+
+- Administration API.
+- Queue Management.
+- GitHub Integration.
+
+Pool 4: GitHub.
+
+Pool 5: Research Machine.
+
+## 11.3 Start Event
+
+Researcher or Infrastructure Administrator submits cancellation request.
+
+## 11.4 Main Flow
+
+1. Receive cancellation request.
+2. Authenticate caller.
+3. Retrieve experiment.
+4. Check authorization.
+5. Verify ownership if caller is Researcher.
+6. Read current experiment status.
+7. Determine cancellation strategy.
+8. Perform state-specific cancellation.
+9. Request GitHub workflow cancellation when required.
+10. Wait for confirmation where execution or workflow may still be active.
+11. Release reservation when safe.
+12. Persist cancellation outcome.
+13. Update GitHub Check Run.
+
+## 11.5 Authorization Gateway
+
+**Caller is Researcher?**
+
+- Yes: verify experiment ownership.
+- No: verify Infrastructure Administrator privileges.
+
+**Authorized?**
+
+- Yes: continue.
+- No: reject request.
+
+## 11.6 Status-Based Cancellation
+
+**TO_DECIDE**
+
+- Remove from pending queue.
+- Mark CANCELLED.
+- No machine reservation should remain.
+
+**SCHEDULED**
+
+- Identify reservation.
+- Cancel associated workflow if one was already created.
+- Release reservation only when safe.
+- Mark CANCELLED after the operation is confirmed.
+
+**QUEUED**
+
+- Request GitHub workflow cancellation.
+- Wait for suitable confirmation.
+- Release reservation after safe confirmation.
+- Mark CANCELLED.
+
+**RUNNING**
+
+- Request GitHub workflow/job cancellation.
+- Wait for execution termination confirmation.
+- Ensure associated resources are no longer in use.
+- Release reservation.
+- Mark CANCELLED.
+
+**COMPLETED**
+
+- Reject cancellation because execution is already complete.
+
+**FAILED**
+
+- Reject cancellation because experiment is already terminal.
+
+**CANCELLED**
+
+- Return an idempotent already-cancelled response.
+
+## 11.7 Exception Paths
+
+- Unauthorized caller.
+- Experiment not found.
+- Workflow cancellation rejected.
+- GitHub API unavailable.
+- Cancellation outcome uncertain.
+- Runner fails to stop.
+- Reservation release conflict.
+
+If cancellation outcome is uncertain, do not report success.
+
+## 11.8 End Events
+
+- Cancellation completed.
+- Cancellation rejected.
+- Cancellation remains unresolved and requires reconciliation or administrator intervention.
+
+## 11.9 Important Constraint
+
+Researcher may cancel only their own experiments.
+
+Infrastructure Administrator may cancel any experiment.
+
+---
+
+# 12. PROCESS 07 — INFRASTRUCTURE ADMINISTRATION
+
+## 12.1 Objective
+
+Model how Infrastructure Administrator observes the shared infrastructure and manages operational problems.
+
+## 12.2 Pools and Lanes
+
+Pool 1: Infrastructure Administrator.
+
+Pool 2: UOP.
+
+Pool 3: Dispatcher.
+
+Pool 4: GitHub.
+
+Pool 5: Research Machine Pool.
+
+## 12.3 Start Event
+
+Infrastructure Administrator begins an infrastructure inspection or responds to an observed problem.
+
+## 12.4 Main Flow
+
+1. Open UOP.
+2. Inspect monitor inventory.
+3. Inspect machine telemetry.
+4. Identify abnormal machine behaviour.
+5. Open Dispatcher administrative operations.
+6. Inspect queue.
+7. Inspect machine reservations.
+8. Identify experiments assigned to affected machine.
+9. Inspect associated GitHub workflow/job state.
+10. Assess whether execution can safely continue.
+11. Determine administrative response.
+12. Apply approved operational intervention.
+13. Verify machine and execution state.
+14. Confirm normal operation or escalate unresolved issue.
+
+## 12.5 Gateways
+
+**Machine healthy?**
+
+- Yes: continue normal operation.
+- No: investigate affected work.
+
+**Active reservations exist?**
+
+- Yes: inspect associated experiments.
+- No: machine may be considered for future scheduling after recovery.
+
+**Execution can safely continue?**
+
+- Yes: retain current execution.
+- No: cancel or safely replan.
+
+**Machine recovered?**
+
+- Yes: verify availability before returning it to scheduling.
+- No: retain operational restrictions and continue investigation.
+
+## 12.6 Data Objects
+
+- Monitor Information.
+- Telemetry Snapshot.
+- Machine Health Information.
+- Queue Information.
+- Machine Reservation.
+- Experiment Record.
+- Workflow State.
+- Administrative Action.
+
+## 12.7 Important Constraints
+
+- UOP provides infrastructure telemetry.
+- Dispatcher provides queue and reservation information.
+- GitHub provides workflow/job facts.
+- The Infrastructure Administrator is the only human administrator actor.
+- Exact machine maintenance and disable operations remain TO CONFIRM.
+
+Do not invent an administrative machine-disable API.
+
+---
+
+# 13. PROCESS 08 — DISPATCHER RESTART AND RECONCILIATION
+
+## 13.1 Objective
+
+Model how Dispatcher restores its operation after restart without losing accepted work or duplicating experiment execution.
+
+## 13.2 Pools and Lanes
+
+Pool 1: Dispatcher.
+
+Lanes:
+
+- Startup.
+- Persistence.
+- Execution Tracking.
+- Scheduler.
+
+Pool 2: GitHub.
+
+Pool 3: UOP.
+
+Pool 4: Infrastructure Administrator.
+
+## 13.3 Start Event
+
+Dispatcher process starts after restart.
+
+## 13.4 Main Flow
+
+1. Initialize Dispatcher application.
+2. Open SQLite database.
+3. Load experiment records.
+4. Load queue information.
+5. Load active machine reservations.
+6. Load workflow correlation information.
+7. Identify non-terminal experiments.
+8. Query GitHub workflow state.
+9. Query GitHub job state.
+10. Retrieve UOP machine telemetry.
+11. Compare persisted state with external facts.
+12. Identify uncertain workflow dispatch outcomes.
+13. Validate active reservations.
+14. Reconcile experiment lifecycle state.
+15. Resolve safe reservation inconsistencies.
+16. Identify cases requiring administrator review.
+17. Restore scheduler operation when safe.
+
+## 13.5 Gateways
+
+**SQLite available?**
+
+- Yes: continue recovery.
+- No: stop normal scheduling and report critical persistence failure.
+
+**GitHub information available?**
+
+- Yes: reconcile workflow state.
+- No: preserve persisted state and retry later.
+
+**Workflow already exists?**
+
+- Yes: reuse existing correlation.
+- No: assess whether dispatch can safely be retried.
+
+**Reservation still valid?**
+
+- Yes: retain reservation.
+- No: safely reconcile and release or replan.
+
+**Recovery complete?**
+
+- Yes: resume scheduling.
+- No: keep uncertain work protected and request investigation.
+
+## 13.6 Exception Paths
+
+- SQLite unavailable.
+- GitHub API unavailable.
+- UOP unavailable.
+- Missing workflow correlation.
+- Uncertain dispatch outcome.
+- Stale reservation.
+- Conflicting execution facts.
+- Unresolved active experiment.
+
+## 13.7 End Events
+
+- Dispatcher recovered and scheduling resumed.
+- Dispatcher recovered with unresolved work requiring administrator attention.
+- Critical persistence failure prevents safe operation.
+
+## 13.8 Important Constraints
+
+SQLite is the durable source of Dispatcher-owned state.
+
+Recovery must avoid duplicate execution.
+
+This is operational resilience, not high availability.
+
+Do not model automatic failover to a second Dispatcher host.
+
+---
+
+# 14. CROSS-PROCESS MESSAGE FLOWS
+
+Use Message Flows for communication between independent Pools.
+
+The following interactions must be represented consistently.
+
+| Sender | Receiver | Message |
+|---|---|---|
+| Researcher | GitHub | Code Push |
+| GitHub Actions | Dispatcher | Experiment Submission Request |
+| Dispatcher | GitHub | Workflow Dispatch Request |
+| GitHub | Dispatcher | Workflow Webhook |
+| Dispatcher | GitHub | Check Run Update |
+| Dispatcher | UOP | Telemetry Request |
+| UOP | Dispatcher | Telemetry Response |
+| Dispatcher | GitHub | Workflow and Runner State Request |
+| GitHub | Dispatcher | Workflow and Runner State Response |
+| Researcher | Dispatcher | Own Experiment Cancellation Request |
+| Infrastructure Administrator | Dispatcher | Administrative Cancellation Request |
+| Infrastructure Administrator | UOP | Infrastructure Inspection Request |
+
+A Message Flow is not a substitute for Sequence Flow inside a Pool.
+
+Do not connect Sequence Flows across different Pools.
+
+# 15. DATA OBJECTS AND DATA STORES
+
+Use the following BPMN Data Objects where they help explain process behaviour:
+
+- Experiment Metadata.
+- Submission Request.
+- Experiment Record.
+- Machine Configuration.
+- Telemetry Snapshot.
+- Runner State.
+- Workflow State.
+- Machine Reservation.
+- Scheduling Decision.
+- Workflow Dispatch Request.
+- Workflow Correlation.
+- Webhook Payload.
+- Cancellation Request.
+- Recovery Result.
+
+Use Data Stores to represent persistent storage:
+
+**Dispatcher SQLite**
+
+Contains Dispatcher-owned experiment, queue, reservation and correlation information.
+
+**UOP PostgreSQL**
+
+Contains UOP-owned monitor and observation data.
+
+Do not represent GitHub as a local database owned by Dispatcher.
+
+GitHub is an external system with its own authoritative workflow and repository data.
+
+# 16. BPMN EVENT GUIDANCE
+
+Use events to represent actual triggers and asynchronous interactions.
+
+## 16.1 Message Events
+
+Use for:
+
+- Submission request.
+- Submission response.
+- Workflow webhook.
+- Workflow dispatch response.
+- Cancellation request.
+- Telemetry request/response where separate participant communication is modeled.
+
+## 16.2 Timer Events
+
+Use for:
+
+- Periodic scheduling cycles.
+- Periodic reconciliation.
+- Scheduled infrastructure checks if applicable.
+
+Exact intervals are TO CONFIRM.
+
+## 16.3 Error Events
+
+Use where an activity or subprocess fails and the process follows an exception path.
+
+Examples:
+
+- Submission persistence failure.
+- GitHub API failure.
+- Telemetry retrieval failure.
+- Cancellation failure.
+
+## 16.4 Boundary Events
+
+Use when an ongoing process can be interrupted by an external event.
+
+For example, cancellation may interrupt an active execution process.
+
+Do not attach boundary events merely for visual decoration.
+
+# 17. PROCESS OWNERSHIP
+
+| Process | Primary Owner |
+|---|---|
+| Experiment Submission | GitHub Actions and Dispatcher |
+| Experiment Scheduling | Dispatcher |
+| Experiment Dispatch and Execution | GitHub Actions |
+| Execution Tracking | Dispatcher |
+| Failure Handling and Recovery | Dispatcher |
+| Experiment Cancellation | Dispatcher |
+| Infrastructure Administration | Infrastructure Administrator |
+| Dispatcher Restart and Reconciliation | Dispatcher |
+
+The table identifies the primary process owner, not necessarily every participant involved.
+
+# 18. OPEN DESIGN DECISIONS
+
+The following details must remain explicitly unresolved until agreed:
+
+- Exact queue priority policy.
+- Scheduling cycle interval.
+- Telemetry freshness threshold.
+- Machine suitability thresholds.
+- ETA calculation algorithm.
+- GitHub webhook retry and reconciliation interval.
+- Exact retry limits.
+- Detailed handling of uncertain workflow_dispatch outcomes.
+- Exact machine maintenance/disable mechanism.
+- Exact cancellation entry point for Researcher.
+- Exact administrator authentication integration.
+- Exact UOP telemetry endpoints and DTOs.
+- Exact criteria for releasing reservations after execution interruption.
+
+Do not invent values or endpoint names.
+
+# 19. ELEMENTS THAT MUST NOT BE INTRODUCED
+
+The BPMN model must not introduce:
+
+- RabbitMQ.
+- Redis.
+- Kubernetes.
+- A second scheduler.
+- A separate Python execution service.
+- A Notification Service.
+- A new Researcher Dashboard.
+- A separate Infrastructure Operator.
+- A separate Platform Administrator.
+- A dedicated management host distinct from the management/research machine.
+- A second Dispatcher instance for high availability.
+- ClearML as part of the target runtime.
+
+# 20. ACCEPTANCE CRITERIA
+
+The BPMN model is accepted when:
+
+1. All eight required processes are modeled.
+2. Each process has clear start and end events.
+3. Pools represent independent participants.
+4. Sequence Flows remain inside their respective Pools.
+5. Message Flows connect separate participants.
+6. Researcher and Infrastructure Administrator are the only human participants.
+7. The Infrastructure Administrator is not duplicated.
+8. Submission POST is distinguished from GitHub webhooks.
+9. GitHub-hosted submission runners are distinguished from self-hosted execution runners.
+10. Dispatcher owns queue, lifecycle and reservations.
+11. UOP owns infrastructure telemetry.
+12. GitHub owns workflow execution facts.
+13. Scheduling combines telemetry, GitHub state and Dispatcher reservations.
+14. Reservation creation is represented as a critical operation.
+15. Workflow dispatch is separated from actual experiment execution.
+16. RUNNING is not assigned merely because dispatch was accepted.
+17. Webhook signature verification and idempotency are modeled.
+18. Polling and reconciliation are represented.
+19. Cancellation is state-dependent and authorization-aware.
+20. Uncertain cancellation is not treated as successful cancellation.
+21. Restart recovery uses SQLite and reconciles external facts.
+22. Failure paths are modeled.
+23. No excluded runtime components are introduced.
+24. All process names and statuses are consistent with the other architecture documents.
+
+---
+
+END OF DOCUMENT

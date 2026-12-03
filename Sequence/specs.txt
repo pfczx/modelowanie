@@ -1,0 +1,677 @@
+# Sequence Diagrams Specification
+
+## 1. Purpose
+
+This document defines the UML Sequence Diagrams required to describe interactions between the Experiment Scheduling Platform components.
+
+The diagrams must show:
+- Participating actors and components.
+- Messages exchanged between participants.
+- Request and response relationships.
+- External API interactions.
+- Important alternative and failure scenarios.
+- Persistence operations where relevant.
+- The order of interactions in each scenario.
+
+Sequence diagrams describe runtime interactions. They must not introduce new components or change the agreed architecture.
+
+## 2. Modeling Notation
+
+Use UML 2.x Sequence Diagram notation.
+
+Required elements:
+- Actor lifelines.
+- Component or participant lifelines.
+- Synchronous messages.
+- Asynchronous messages where appropriate.
+- Return messages where useful.
+- Activation bars.
+- `alt` combined fragments for alternative outcomes.
+- `opt` fragments for optional behavior.
+- `loop` fragments for repeated operations.
+- `ref` fragments where a separate interaction is referenced.
+
+Use explicit participant names.
+
+Do not use a generic `System` lifeline when the responsible component is known.
+
+## 3. Participants
+
+Use the following participants where relevant:
+
+### Human Actors
+- Researcher
+- Infrastructure Administrator
+
+### Dispatcher
+- Submission API
+- Queue Management
+- Scheduler
+- Telemetry Client
+- GitHub Integration
+- Execution Tracking
+- Administration API
+- SQLite
+
+These are logical responsibilities inside one FastAPI application. They are not independent network services.
+
+### External Systems
+- GitHub Actions
+- GitHub API
+- GitHub Webhooks
+- UOP API
+- UOP Database, only when explaining UOP internals and after repository verification
+- Self-hosted GitHub Runner
+- Research Machine
+
+The UOP database must not appear as a direct Dispatcher participant in normal integration diagrams.
+
+## 4. Sequence Diagram Inventory
+
+Create the following diagrams:
+
+| ID | Name |
+|---|---|
+| SEQ-01 | Experiment Submission |
+| SEQ-02 | Resource Assessment and Scheduling |
+| SEQ-03 | Machine Reservation and Workflow Dispatch |
+| SEQ-04 | Workflow Execution and Tracking |
+| SEQ-05 | Webhook Processing and Lifecycle Update |
+| SEQ-06 | GitHub Status and Check Run Update |
+| SEQ-07 | Researcher Cancellation |
+| SEQ-08 | Administrative Cancellation |
+| SEQ-09 | Failure Handling and Recovery |
+| SEQ-10 | Dispatcher Restart and Reconciliation |
+| SEQ-11 | Infrastructure Administration |
+| SEQ-12 | Duplicate Submission and Webhook Idempotency |
+
+## 5. SEQ-01: Experiment Submission
+
+### Objective
+
+Show how a repository push results in a persisted experiment submission.
+
+### Lifelines
+
+- Researcher
+- GitHub
+- GitHub Actions Submission Workflow
+- Dispatcher Submission API
+- Queue Management
+- SQLite
+- GitHub API
+
+### Main Flow
+
+1. Researcher pushes experiment code to GitHub.
+2. GitHub triggers the configured submission workflow.
+3. GitHub Actions starts the `decide` job.
+4. The job collects repository, commit, experiment path, execution configuration, and requester reference.
+5. GitHub Actions sends an HTTPS POST to the Dispatcher Submission API.
+6. Submission API validates the Bearer token.
+7. Submission API validates the request metadata.
+8. Submission API forwards validated data to Queue Management.
+9. Queue Management creates the experiment record.
+10. SQLite persists the experiment with initial status `TO_DECIDE`.
+11. Queue Management returns the experiment identifier.
+12. Submission API returns the acceptance response.
+13. GitHub Actions reports successful submission.
+14. GitHub API Check Run information is created or updated according to the selected integration design.
+
+### Alternative Flows
+
+`alt Invalid credentials`
+- Submission API rejects the request.
+- No experiment record is created.
+- GitHub Actions reports submission failure.
+
+`alt Invalid metadata`
+- Submission API returns validation errors.
+- No experiment enters the queue.
+
+`alt Persistence failure`
+- Dispatcher does not acknowledge successful acceptance.
+- GitHub Actions receives a failure response.
+
+`alt Duplicate submission`
+- Dispatcher applies the defined idempotency policy.
+- An existing experiment is identified or a new submission is created according to that policy.
+
+## 6. SEQ-02: Resource Assessment and Scheduling
+
+### Objective
+
+Show how the Dispatcher determines whether an experiment can be assigned to a research machine.
+
+### Lifelines
+
+- Scheduler
+- Queue Management
+- SQLite
+- Telemetry Client
+- UOP API
+- GitHub Integration
+- GitHub API
+
+### Main Flow
+
+1. Scheduler requests eligible experiments from Queue Management.
+2. Queue Management retrieves queued experiment data from SQLite.
+3. Scheduler requests resource assessment.
+4. Telemetry Client queries UOP for relevant machine inventory and telemetry.
+5. UOP returns monitor and telemetry information.
+6. GitHub Integration queries GitHub for relevant runner and workflow/job facts.
+7. GitHub API returns execution and runner information.
+8. Scheduler retrieves active reservations through Queue Management.
+9. Queue Management retrieves reservation data from SQLite.
+10. Scheduler combines the available information.
+11. Scheduler evaluates machine eligibility against experiment requirements.
+12. Scheduler produces a scheduling decision.
+
+### Alternative Flows
+
+`alt No eligible machine`
+- Scheduler returns a deferred scheduling result.
+- Queue Management retains the experiment in the waiting state.
+- No reservation is created.
+
+`alt UOP unavailable`
+- Telemetry Client reports the integration failure.
+- Scheduler applies the configured safety policy.
+- Missing required telemetry must not be interpreted as healthy resource availability.
+
+`alt GitHub API unavailable`
+- GitHub Integration reports unavailable execution information.
+- Scheduler applies the configured safety policy.
+- A runner must not be assumed available without sufficient evidence.
+
+`alt Stale telemetry`
+- Scheduler detects that the observation timestamp exceeds the configured freshness limit.
+- The affected machine is excluded or handled according to the documented policy.
+
+## 7. SEQ-03: Machine Reservation and Workflow Dispatch
+
+### Objective
+
+Show how a scheduling decision becomes a GitHub execution workflow.
+
+### Lifelines
+
+- Scheduler
+- Queue Management
+- SQLite
+- GitHub Integration
+- GitHub API
+
+### Main Flow
+
+1. Scheduler selects an eligible machine.
+2. Scheduler requests creation of a reservation.
+3. Queue Management validates the current allocation state.
+4. SQLite persists the machine reservation and experiment assignment.
+5. Queue Management confirms reservation creation.
+6. Scheduler passes experiment and machine information to GitHub Integration.
+7. GitHub Integration prepares the workflow dispatch request.
+8. GitHub Integration sends `workflow_dispatch` to GitHub API.
+9. GitHub API accepts the dispatch request.
+10. GitHub Integration records the dispatch result.
+11. Dispatcher stores the workflow correlation information when the workflow run identifier becomes available.
+12. Queue Management updates lifecycle information according to the dispatch contract.
+
+### Alternative Flows
+
+`alt Reservation conflict`
+- Reservation creation fails.
+- Scheduler reevaluates the resource allocation.
+- No workflow is dispatched using the conflicting allocation.
+
+`alt GitHub dispatch rejected`
+- GitHub Integration reports dispatch failure.
+- The experiment is not represented as successfully dispatched.
+- Reservation handling follows the documented safe failure policy.
+
+`alt Dispatch result unknown`
+- Dispatcher records the uncertain outcome.
+- The integration queries GitHub before retrying.
+- No uncontrolled duplicate workflow is created.
+
+Important:
+
+The reservation must be persisted before the workflow dispatch request is sent.
+
+## 8. SEQ-04: Workflow Execution and Tracking
+
+### Objective
+
+Show how GitHub Actions executes an experiment on the selected research machine.
+
+### Lifelines
+
+- GitHub API
+- GitHub Actions
+- Self-hosted GitHub Runner
+- Research Machine
+- GitHub Webhooks
+- Dispatcher Execution Tracking
+- Queue Management
+- SQLite
+
+### Main Flow
+
+1. GitHub receives the workflow dispatch request.
+2. GitHub creates the execution workflow.
+3. GitHub assigns the job to a matching self-hosted runner.
+4. The runner receives the job.
+5. The runner checks out the exact submitted commit SHA.
+6. The runner loads the experiment execution parameters.
+7. The runner executes the experiment.
+8. GitHub Actions records execution progress.
+9. GitHub sends relevant webhook events to the Dispatcher.
+10. Dispatcher Execution Tracking processes the events.
+11. Queue Management updates the experiment lifecycle.
+12. SQLite persists the updated lifecycle information.
+13. On successful completion, the experiment becomes `COMPLETED`.
+14. On confirmed failure, the experiment becomes `FAILED`.
+15. The corresponding reservation is resolved according to the execution outcome.
+
+### Alternative Flows
+
+`alt Runner unavailable`
+- Workflow remains pending or fails according to GitHub behavior.
+- Dispatcher retains the reservation until execution state is safely resolved.
+- Reconciliation identifies the current state.
+
+`alt Experiment failure`
+- GitHub reports failed execution.
+- Dispatcher updates the experiment to `FAILED`.
+- Failure information is retained.
+
+`alt Workflow cancellation`
+- GitHub reports cancellation.
+- Dispatcher verifies the execution outcome.
+- Lifecycle state becomes `CANCELLED` only when cancellation is confirmed.
+
+## 9. SEQ-05: Webhook Processing and Lifecycle Update
+
+### Objective
+
+Show how a GitHub webhook changes Dispatcher-owned experiment state.
+
+### Lifelines
+
+- GitHub
+- Dispatcher Webhook API
+- Execution Tracking
+- SQLite
+- Queue Management
+- GitHub Integration
+
+### Main Flow
+
+1. GitHub sends a webhook POST request.
+2. Dispatcher Webhook API receives the raw request body and signature header.
+3. Webhook API validates the HMAC signature.
+4. Webhook API extracts the delivery identifier and event type.
+5. Execution Tracking checks whether the delivery has already been processed.
+6. Execution Tracking validates the payload.
+7. Execution Tracking resolves the associated workflow correlation.
+8. Execution Tracking determines the relevant execution update.
+9. Queue Management receives the lifecycle update.
+10. SQLite persists the new lifecycle state and history.
+11. Execution Tracking records the delivery processing result.
+12. GitHub Integration prepares a Check Run update if required.
+
+### Alternative Flows
+
+`alt Invalid signature`
+- Request is rejected.
+- Event is not processed.
+
+`alt Duplicate delivery`
+- Existing delivery record is recognized.
+- No duplicate lifecycle update is applied.
+- The endpoint returns an appropriate acknowledgement.
+
+`alt Unknown workflow correlation`
+- Event is not assigned to an arbitrary experiment.
+- The event is retained or reported for operational investigation according to the processing policy.
+
+`alt Persistence failure`
+- Processing is not considered successfully completed.
+- The delivery remains recoverable.
+
+## 10. SEQ-06: GitHub Status and Check Run Update
+
+### Objective
+
+Show how Dispatcher-owned status information becomes visible to the Researcher.
+
+### Lifelines
+
+- Researcher
+- GitHub
+- GitHub API
+- Dispatcher Administration or Status Logic
+- Queue Management
+- SQLite
+- GitHub Integration
+
+### Main Flow
+
+1. Queue Management provides the current experiment lifecycle state.
+2. SQLite supplies persisted experiment and queue information.
+3. GitHub Integration prepares a Check Run update.
+4. GitHub Integration sends the update to GitHub API.
+5. GitHub stores the Check Run information.
+6. Researcher views the relevant GitHub Check Run.
+
+Information may include:
+- Experiment identifier.
+- Current lifecycle status.
+- Queue position.
+- Estimated waiting time.
+- Selected machine.
+- Execution result.
+- Failure information.
+
+The Researcher does not need a separate Dispatcher dashboard.
+
+## 11. SEQ-07: Researcher Cancellation
+
+### Objective
+
+Show cancellation of an experiment by its owner.
+
+### Lifelines
+
+- Researcher
+- GitHub
+- Dispatcher Administration API
+- Authorization Logic
+- Queue Management
+- SQLite
+- GitHub Integration
+- GitHub API
+
+### Main Flow
+
+1. Researcher requests cancellation through the configured GitHub-facing mechanism.
+2. The cancellation request reaches the Dispatcher.
+3. Dispatcher authenticates the requester.
+4. Authorization Logic checks experiment ownership.
+5. Queue Management retrieves the current experiment state.
+6. Cancellation Logic evaluates the current execution condition.
+7. The request is recorded.
+8. If a GitHub workflow must be cancelled, GitHub Integration sends the cancellation request.
+9. GitHub returns the request result.
+10. Dispatcher reconciles the execution state.
+11. Queue Management updates the lifecycle when cancellation is confirmed.
+12. SQLite persists the result.
+13. GitHub status is updated.
+
+### Alternative Flows
+
+`alt Requester is not the owner`
+- Request is rejected.
+- Experiment state is unchanged.
+
+`alt Experiment is waiting`
+- Experiment is removed from scheduling consideration.
+- It becomes `CANCELLED` when the cancellation is confirmed.
+
+`alt Experiment is scheduled`
+- Dispatcher requests workflow cancellation if a workflow exists.
+- Reservation is resolved only when safe.
+
+`alt Experiment is running`
+- Dispatcher requests workflow cancellation.
+- Dispatcher waits for execution confirmation.
+- Reservation remains active until safe resolution.
+
+`alt Cancellation outcome unknown`
+- Experiment is not prematurely marked `CANCELLED`.
+- Reconciliation is performed.
+
+## 12. SEQ-08: Administrative Cancellation
+
+### Objective
+
+Show cancellation of any experiment by the Infrastructure Administrator.
+
+### Lifelines
+
+- Infrastructure Administrator
+- Dispatcher Administration API
+- Authorization Logic
+- Queue Management
+- SQLite
+- GitHub Integration
+- GitHub API
+
+### Main Flow
+
+1. Infrastructure Administrator requests cancellation of an experiment.
+2. Dispatcher authenticates the administrator.
+3. Authorization Logic verifies administrative permission.
+4. Queue Management retrieves the experiment.
+5. Cancellation Logic evaluates the lifecycle and execution state.
+6. The cancellation request is persisted.
+7. GitHub Integration requests workflow cancellation when necessary.
+8. Dispatcher verifies the resulting execution state.
+9. Queue Management updates lifecycle information.
+10. SQLite persists the final confirmed outcome.
+11. Dispatcher returns the result to the administrator.
+
+### Alternative Flows
+
+`alt Administrator authorization fails`
+- Request is rejected.
+- No lifecycle change occurs.
+
+`alt Experiment already completed`
+- Cancellation is rejected or reported as no longer applicable.
+
+`alt Workflow cancellation fails`
+- The experiment remains in an unresolved operational state.
+- The administrator receives a failure result.
+
+## 13. SEQ-09: Failure Handling and Recovery
+
+### Objective
+
+Show how the Dispatcher responds to integration or execution failures.
+
+### Lifelines
+
+- Scheduler
+- GitHub Integration
+- GitHub API
+- Telemetry Client
+- UOP API
+- Queue Management
+- SQLite
+- Infrastructure Administrator
+
+### Scenarios
+
+#### GitHub API failure
+
+1. Dispatcher sends an API request.
+2. GitHub API returns an error or times out.
+3. GitHub Integration classifies the failure.
+4. Retry policy is applied when safe.
+5. The operation remains recoverable.
+6. Administrator can inspect unresolved failures.
+
+#### UOP API failure
+
+1. Dispatcher requests telemetry.
+2. UOP is unavailable.
+3. Telemetry Client reports failure.
+4. Scheduler applies the resource safety policy.
+5. Machines requiring unavailable telemetry are not treated as verified healthy.
+6. Administrator can inspect the integration problem.
+
+#### Experiment failure
+
+1. GitHub reports failed workflow execution.
+2. Execution Tracking resolves the experiment correlation.
+3. Queue Management updates the experiment to `FAILED`.
+4. SQLite persists the result.
+5. Reservation is resolved according to the failure policy.
+6. GitHub Check Run is updated.
+
+## 14. SEQ-10: Dispatcher Restart and Reconciliation
+
+### Objective
+
+Show how the Dispatcher restores operational state after restart.
+
+### Lifelines
+
+- Infrastructure Administrator
+- Dispatcher Application
+- SQLite
+- Queue Management
+- Execution Tracking
+- GitHub Integration
+- GitHub API
+- Scheduler
+
+### Main Flow
+
+1. Dispatcher application starts.
+2. Dispatcher connects to SQLite.
+3. Queue Management loads or accesses persisted experiment and reservation state.
+4. Execution Tracking identifies unresolved workflow correlations.
+5. GitHub Integration queries relevant workflow runs and jobs.
+6. GitHub API returns current execution information.
+7. Execution Tracking compares external state with Dispatcher state.
+8. Reconciliation resolves recoverable inconsistencies.
+9. Queue Management persists confirmed updates.
+10. Scheduler resumes scheduling only when required recovery checks are complete.
+11. Infrastructure Administrator can inspect unresolved operations.
+
+### Alternative Flows
+
+`alt SQLite unavailable`
+- Dispatcher does not resume scheduling.
+- Operational failure is reported.
+
+`alt GitHub unavailable`
+- Existing persisted state is retained.
+- Uncertain executions are not treated as stopped.
+- Reconciliation is retried later.
+
+`alt Workflow already running`
+- Existing correlation is retained.
+- A duplicate workflow is not dispatched.
+
+## 15. SEQ-11: Infrastructure Administration
+
+### Objective
+
+Show how the Infrastructure Administrator inspects infrastructure and scheduling operations.
+
+### Lifelines
+
+- Infrastructure Administrator
+- UOP
+- UOP API
+- Dispatcher Administration API
+- Queue Management
+- SQLite
+- GitHub Integration
+- GitHub API
+
+### Main Flow
+
+1. Administrator opens UOP.
+2. Administrator inspects machine inventory and telemetry.
+3. Administrator opens Dispatcher administration operations.
+4. Administrator requests experiment and queue information.
+5. Queue Management retrieves data from SQLite.
+6. Dispatcher returns queue, reservation, and lifecycle information.
+7. Administrator may request an administrative operation.
+8. Dispatcher validates administrative authorization.
+9. The operation is executed and persisted.
+10. Administrator receives the result.
+
+UOP and Dispatcher retain separate responsibilities.
+
+## 16. SEQ-12: Duplicate Submission and Webhook Idempotency
+
+### Objective
+
+Show safe handling of repeated integration requests.
+
+### Lifelines
+
+- GitHub Actions
+- GitHub
+- Dispatcher Submission API
+- Dispatcher Webhook API
+- Queue Management
+- Execution Tracking
+- SQLite
+
+### Scenario A: Repeated Submission
+
+1. GitHub Actions submits experiment metadata.
+2. Dispatcher checks the submission identity.
+3. Dispatcher persists the accepted submission.
+4. GitHub Actions retries the same request.
+5. Dispatcher identifies the repeated submission.
+6. Dispatcher applies the configured duplicate-submission policy.
+7. No uncontrolled duplicate experiment is created.
+
+### Scenario B: Repeated Webhook
+
+1. GitHub sends a webhook delivery.
+2. Dispatcher validates its signature.
+3. Dispatcher records the delivery identifier.
+4. Dispatcher processes the event.
+5. GitHub retries the same delivery.
+6. Dispatcher recognizes the delivery identifier.
+7. No duplicate lifecycle update is applied.
+
+## 17. Consistency Rules
+
+All sequence diagrams must follow these rules:
+
+1. Dispatcher is one application, not a collection of independently deployed microservices.
+2. SQLite is owned by Dispatcher.
+3. UOP owns telemetry and monitor inventory.
+4. GitHub owns repository and workflow execution facts.
+5. The Dispatcher owns experiment lifecycle state and reservations.
+6. Submission POST and GitHub webhook are separate interactions.
+7. A reservation is persisted before workflow dispatch.
+8. The Dispatcher does not execute experiment scripts.
+9. Cancellation request acceptance is different from confirmed cancellation.
+10. GitHub workflow status is not identical to experiment lifecycle status.
+11. Reconciliation must prevent duplicate execution.
+12. Researchers and Infrastructure Administrator are the only human actors.
+
+## 18. Open Design Decisions
+
+Before finalizing implementation-level sequence diagrams, confirm:
+
+- Exact submission request and response schemas.
+- Researcher identity propagation.
+- Exact GitHub webhook event subscriptions.
+- GitHub workflow dispatch input names.
+- Check Run creation and update policy.
+- Exact UOP API contract.
+- Scheduling trigger mechanism.
+- Reservation release policy.
+- Cancellation confirmation semantics.
+- Reconciliation frequency.
+- Timeout and retry policies.
+
+## 19. Final Deliverables
+
+Create all 12 diagrams listed in Section 4.
+
+Each diagram must have a clear title, explicit participants, meaningful message names, and alternative flows for relevant failure conditions.
+
+The diagrams must describe the same architecture as the DFD, BPMN, class, activity, and state machine models.

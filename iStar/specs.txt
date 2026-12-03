@@ -1,0 +1,483 @@
+# iStar Goal and Dependency Model Specification
+
+## 1. Purpose
+
+This document defines the iStar goal and dependency model for the Experiment Scheduling Platform.
+
+The model describes:
+- The goals of the human actors.
+- The responsibilities of external systems.
+- The dependencies between actors and software components.
+- The goals that motivate the platform.
+- The tasks and resources required to achieve those goals.
+- The relationship between business objectives and the technical solution.
+
+The model must explain why the platform is needed and how its components contribute to the desired outcomes.
+
+## 2. Modeling Scope
+
+Use the iStar 2.0 modeling approach.
+
+Create two complementary views:
+
+1. Strategic Dependency Model (SD): shows dependencies between actors.
+2. Strategic Rationale Model (SR): shows goals, tasks, resources, and softgoals that explain actor motivations.
+
+The model must remain consistent with the agreed architecture.
+
+## 3. Actors
+
+### 3.1 Researcher
+
+Type: Actor
+
+Description:
+
+A member of the research team who submits experiments and monitors their execution.
+
+Primary goals:
+- Submit experiments without manually selecting a machine.
+- Have experiments executed reliably.
+- Know the current status of submitted experiments.
+- Avoid unnecessary waiting caused by inefficient resource allocation.
+- Cancel experiments when necessary.
+
+### 3.2 Infrastructure Administrator
+
+Type: Actor
+
+Description:
+
+The single person responsible for research infrastructure and platform operations.
+
+Primary goals:
+- Maintain infrastructure availability.
+- Monitor machine health and utilization.
+- Control experiment scheduling and execution.
+- Prevent resource overload.
+- Investigate failed or stuck experiments.
+- Recover the platform after operational failures.
+
+The Infrastructure Administrator is one actor. Do not model a separate Infrastructure Operator or System Administrator.
+
+### 3.3 GitHub
+
+Type: Software Actor
+
+Description:
+
+Provides repository management, workflow execution, self-hosted runner coordination, API access, and webhook delivery.
+
+### 3.4 UOP
+
+Type: Software Actor
+
+Description:
+
+Provides infrastructure observability, machine inventory, and telemetry collected by UOP Agents.
+
+### 3.5 Dispatcher
+
+Type: Software Actor
+
+Description:
+
+Coordinates experiment submission, queue management, resource assessment, scheduling, reservations, execution tracking, and administration.
+
+### 3.6 Research Machine / Self-hosted Runner
+
+Type: Software Actor
+
+Description:
+
+Represents a research machine with a self-hosted GitHub Actions runner and the environment required to execute experiments.
+
+## 4. Strategic Dependency Model
+
+### Diagram ISTAR-01: Actor Dependency Model
+
+Model the following dependencies.
+
+#### Researcher depends on GitHub
+
+Depender: Researcher
+
+Dependee: GitHub
+
+Dependency type: Goal and resource dependency
+
+Expected outcomes:
+- Repository and commit management.
+- Submission workflow execution.
+- Access to experiment execution status.
+- Access to workflow results.
+
+#### Researcher depends on Dispatcher
+
+Depender: Researcher
+
+Dependee: Dispatcher
+
+Dependency type: Goal dependency
+
+Goal: Experiment is automatically scheduled and executed.
+
+Expected outcomes:
+- Experiment registration.
+- Queue management.
+- Automatic machine selection.
+- Execution tracking.
+- Cancellation of the researcher's own experiments.
+
+#### Infrastructure Administrator depends on UOP
+
+Depender: Infrastructure Administrator
+
+Dependee: UOP
+
+Dependency type: Resource and goal dependency
+
+Expected outcomes:
+- Machine inventory.
+- Infrastructure telemetry.
+- Machine health and utilization visibility.
+
+#### Infrastructure Administrator depends on Dispatcher
+
+Depender: Infrastructure Administrator
+
+Dependee: Dispatcher
+
+Dependency type: Goal dependency
+
+Expected outcomes:
+- Experiment and queue overview.
+- Machine reservation visibility.
+- Scheduling decision visibility.
+- Administrative cancellation.
+- Operational recovery information.
+
+#### Dispatcher depends on GitHub
+
+Depender: Dispatcher
+
+Dependee: GitHub
+
+Dependency type: Goal and resource dependency
+
+Expected outcomes:
+- Workflow dispatch.
+- Workflow and job state.
+- Runner information.
+- Webhook events.
+- Check Run updates.
+- Workflow cancellation operations.
+
+#### Dispatcher depends on UOP
+
+Depender: Dispatcher
+
+Dependee: UOP
+
+Dependency type: Resource dependency
+
+Expected outcomes:
+- Machine inventory.
+- Monitor references.
+- Resource telemetry.
+- Machine health information.
+
+#### GitHub depends on Research Machine / Self-hosted Runner
+
+Depender: GitHub
+
+Dependee: Research Machine / Self-hosted Runner
+
+Dependency type: Resource dependency
+
+Expected outcome:
+- Execution capacity for dispatched experiment workflows.
+
+#### Research Machine / Self-hosted Runner depends on GitHub
+
+Depender: Research Machine / Self-hosted Runner
+
+Dependee: GitHub
+
+Dependency type: Goal dependency
+
+Expected outcome:
+- Workflow assignment and execution coordination.
+
+## 5. Strategic Rationale Model
+
+### Diagram ISTAR-02: Researcher Motivation
+
+Actor: Researcher
+
+Goals:
+- `G1`: Submit an experiment.
+- `G2`: Execute the experiment without manually selecting infrastructure.
+- `G3`: Know the experiment execution status.
+- `G4`: Cancel an experiment owned by the researcher.
+
+Tasks:
+- `T1`: Push experiment code to GitHub.
+- `T2`: Provide experiment metadata through repository conventions.
+- `T3`: Inspect GitHub Checks.
+- `T4`: Request experiment cancellation.
+
+Resources:
+- `R1`: Experiment source code.
+- `R2`: Experiment metadata.
+- `R3`: GitHub repository.
+- `R4`: Experiment identifier.
+- `R5`: Execution status.
+
+Softgoals:
+- `SG1`: Minimize manual infrastructure interaction.
+- `SG2`: Receive understandable execution feedback.
+- `SG3`: Reduce unnecessary experiment waiting time.
+- `SG4`: Preserve reproducibility through exact commit execution.
+
+Relationships:
+- T1 contributes to G1.
+- T2 contributes to G1.
+- G1 is achieved through the GitHub submission workflow and Dispatcher registration.
+- G2 depends on Dispatcher scheduling and GitHub workflow execution.
+- T3 contributes to G3.
+- T4 contributes to G4.
+- Exact commit checkout contributes positively to SG4.
+- Automated scheduling contributes positively to SG1 and SG3.
+
+### Diagram ISTAR-03: Infrastructure Administrator Motivation
+
+Actor: Infrastructure Administrator
+
+Goals:
+- `G1`: Maintain infrastructure availability.
+- `G2`: Prevent resource overload.
+- `G3`: Maintain control over experiment execution.
+- `G4`: Diagnose execution and scheduling failures.
+- `G5`: Recover normal operation after failures.
+
+Tasks:
+- `T1`: Inspect UOP telemetry.
+- `T2`: Inspect machine inventory.
+- `T3`: Inspect Dispatcher queue and reservations.
+- `T4`: Inspect workflow execution state.
+- `T5`: Cancel experiments.
+- `T6`: Perform recovery and reconciliation.
+- `T7`: Manage machine availability.
+
+Resources:
+- `R1`: UOP telemetry.
+- `R2`: Dispatcher experiment records.
+- `R3`: Queue information.
+- `R4`: Machine reservations.
+- `R5`: GitHub workflow information.
+- `R6`: Operational configuration.
+
+Softgoals:
+- `SG1`: Maintain infrastructure stability.
+- `SG2`: Minimize manual operational effort.
+- `SG3`: Preserve scheduling correctness.
+- `SG4`: Make failures diagnosable.
+- `SG5`: Avoid duplicate experiment execution.
+
+Relationships:
+- T1 and T2 contribute to G1.
+- T1 and T3 contribute to G2.
+- T3 and T4 contribute to G3.
+- T4 contributes to G4.
+- T5 contributes to G3.
+- T6 contributes to G5.
+- Machine reservations contribute positively to SG3 and SG5.
+- Telemetry freshness contributes positively to SG1.
+- Reconciliation contributes positively to SG4 and SG5.
+
+### Diagram ISTAR-04: Dispatcher Strategic Rationale
+
+Actor: Dispatcher
+
+Goals:
+- `G1`: Accept valid experiment submissions.
+- `G2`: Maintain a consistent experiment queue.
+- `G3`: Select eligible research machines.
+- `G4`: Prevent conflicting machine allocations.
+- `G5`: Dispatch experiment workflows.
+- `G6`: Track execution outcomes.
+- `G7`: Provide accurate experiment status.
+- `G8`: Recover from interrupted operations.
+
+Tasks:
+- `T1`: Authenticate submissions.
+- `T2`: Validate metadata.
+- `T3`: Persist experiment records.
+- `T4`: Retrieve UOP telemetry.
+- `T5`: Retrieve GitHub execution facts.
+- `T6`: Evaluate resource eligibility.
+- `T7`: Select a machine.
+- `T8`: Create a reservation.
+- `T9`: Dispatch a workflow.
+- `T10`: Process webhook events.
+- `T11`: Reconcile execution state.
+- `T12`: Update experiment lifecycle.
+- `T13`: Publish GitHub Check Runs.
+- `T14`: Process cancellation.
+
+Resources:
+- `R1`: Dispatcher SQLite.
+- `R2`: UOP API.
+- `R3`: GitHub API.
+- `R4`: GitHub webhook events.
+- `R5`: Machine mapping configuration.
+- `R6`: Scheduling policy.
+
+Softgoals:
+- `SG1`: Maximize effective experiment throughput.
+- `SG2`: Avoid infrastructure overload.
+- `SG3`: Maintain reliable lifecycle state.
+- `SG4`: Avoid duplicate execution.
+- `SG5`: Preserve operational recoverability.
+- `SG6`: Minimize unnecessary system complexity.
+
+Relationships:
+- T1 and T2 contribute to G1.
+- T3 contributes to G2.
+- T4, T5, and T6 contribute to G3.
+- T7 and T8 contribute to G4.
+- T9 contributes to G5.
+- T10 and T11 contribute to G6.
+- T12 and T13 contribute to G7.
+- T11 contributes to G8.
+- Resource-aware scheduling contributes positively to SG1 and SG2.
+- Persistent reservations contribute positively to SG3 and SG4.
+- Idempotent event processing contributes positively to SG3 and SG4.
+- SQLite persistence and reconciliation contribute positively to SG5.
+- Keeping the Dispatcher as one application contributes positively to SG6.
+
+## 6. Strategic Rationale: GitHub
+
+### Diagram ISTAR-05: GitHub Responsibilities
+
+Goals:
+- Provide version-controlled experiment source code.
+- Execute submission workflows.
+- Dispatch experiment execution workflows.
+- Coordinate self-hosted runners.
+- Provide workflow execution information.
+
+Tasks:
+- Trigger submission workflow after repository push.
+- Execute the `decide` job.
+- Send experiment metadata to Dispatcher.
+- Start child workflows through workflow dispatch.
+- Assign jobs to matching self-hosted runners.
+- Deliver webhook events.
+- Expose workflow and job information.
+- Publish Check Run information.
+
+Resources:
+- Repository.
+- Commit SHA.
+- Workflow definitions.
+- Workflow runs.
+- Runner configuration.
+- API and webhook interfaces.
+
+Softgoals:
+- Preserve execution reproducibility.
+- Provide reliable workflow coordination.
+- Minimize unnecessary custom execution infrastructure.
+
+## 7. Strategic Rationale: UOP
+
+### Diagram ISTAR-06: UOP Responsibilities
+
+Goals:
+- Observe research infrastructure.
+- Collect machine telemetry.
+- Maintain monitor inventory.
+- Provide infrastructure information to authorized consumers.
+
+Tasks:
+- Collect observations through UOP Agents.
+- Persist telemetry.
+- Expose monitor information.
+- Expose telemetry through the existing API.
+
+Resources:
+- Monitor inventory.
+- Observation data.
+- UOP API.
+- UOP database.
+
+Softgoals:
+- Provide reliable infrastructure visibility.
+- Preserve a single authoritative observability platform.
+- Avoid duplicating telemetry ownership in Dispatcher.
+
+## 8. Global Goals and Softgoals
+
+### Diagram ISTAR-07: Platform Objectives
+
+Business goals:
+
+- `BG1`: Automate experiment scheduling.
+- `BG2`: Improve effective research machine utilization.
+- `BG3`: Reduce manual infrastructure coordination.
+- `BG4`: Preserve reliable experiment execution tracking.
+- `BG5`: Maintain infrastructure stability.
+
+Technical softgoals:
+
+- `SG1`: Scheduling correctness.
+- `SG2`: Execution reproducibility.
+- `SG3`: Operational recoverability.
+- `SG4`: Observability.
+- `SG5`: Security.
+- `SG6`: Maintainability.
+- `SG7`: Low architectural complexity.
+
+Contribution relationships:
+
+- Automated submission positively contributes to BG1 and BG3.
+- Resource-aware scheduling positively contributes to BG1 and BG2.
+- Machine reservations positively contribute to BG5.
+- Exact commit checkout positively contributes to SG2.
+- UOP integration positively contributes to SG4.
+- Persistent lifecycle state positively contributes to SG3.
+- Webhook idempotency positively contributes to SG3.
+- Separate credentials positively contribute to SG5.
+- A single Dispatcher application positively contributes to SG6 and SG7.
+- Avoiding duplicate schedulers positively contributes to SG1 and SG7.
+
+## 9. Modeling Rules
+
+1. Use iStar 2.0 notation.
+2. Keep the two human actors consistent across every diagram.
+3. Do not introduce additional human roles.
+4. Distinguish actor goals from implementation tasks.
+5. Model GitHub and UOP as software actors.
+6. Model Dispatcher as a software actor in strategic rationale views.
+7. Do not represent SQLite as an actor.
+8. Do not represent individual Python classes as strategic actors.
+9. Use softgoals for qualities without simple binary completion criteria.
+10. Keep dependency relationships consistent with the actual integration architecture.
+
+## 10. Deliverables
+
+Create the following diagrams:
+
+| ID | Name |
+|---|---|
+| ISTAR-01 | Actor Dependency Model |
+| ISTAR-02 | Researcher Motivation |
+| ISTAR-03 | Infrastructure Administrator Motivation |
+| ISTAR-04 | Dispatcher Strategic Rationale |
+| ISTAR-05 | GitHub Responsibilities |
+| ISTAR-06 | UOP Responsibilities |
+| ISTAR-07 | Platform Objectives |
+
+The resulting model must explain the business motivation for the platform and the contribution of each major system to its goals.

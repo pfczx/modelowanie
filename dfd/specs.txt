@@ -1,0 +1,817 @@
+# Data Flow Diagrams Specification
+
+## 1. Purpose
+
+This document defines the Data Flow Diagram (DFD) models for the Experiment Scheduling Platform.
+
+The diagrams describe:
+- External entities interacting with the platform.
+- Processes that transform or route data.
+- Data stores and their ownership.
+- Data flows between system components.
+- Internal data flows within the Dispatcher.
+- Integration boundaries between the Dispatcher, GitHub, UOP, and research machines.
+
+The DFD models must remain consistent with the agreed target architecture:
+
+- GitHub Actions handles experiment submission.
+- A separate FastAPI Dispatcher owns the experiment queue and scheduling decisions.
+- The Dispatcher persists its state in SQLite.
+- UOP provides infrastructure telemetry and monitor inventory.
+- GitHub provides repository, workflow, job, and runner information.
+- Self-hosted GitHub Runners execute experiments on research machines.
+
+DFDs describe data movement and transformation. They do not replace BPMN process models, UML sequence diagrams, or state machine diagrams.
+
+## 2. Modeling Notation
+
+Use **Gane-Sarson DFD notation** consistently across all diagrams.
+
+### 2.1 Symbols
+
+| Element | Representation | Meaning |
+|---|---|---|
+| External Entity | Rectangle | A system, organization, or actor outside the modeled system boundary |
+| Process | Rounded rectangle | A function that transforms, validates, stores, or routes data |
+| Data Store | Open-ended rectangle or parallel-line store | Persistent data owned by a system |
+| Data Flow | Directed arrow | Data transferred between entities, processes, and stores |
+
+Use process identifiers such as `1.0`, `2.0`, and `2.1`.
+
+Use data store identifiers such as `D1`, `D2`, and `D3`.
+
+Use descriptive names for every data flow. Avoid generic labels such as `Data`, `Request`, or `Information`.
+
+### 2.2 General Rules
+
+1. Every process must have at least one input and one output, except where a clearly justified terminal operation is modeled.
+2. External entities must not communicate directly with internal data stores.
+3. Data stores must be accessed through processes.
+4. Every data flow must represent actual information being transferred.
+5. Do not represent control flow, timing, scheduling order, or conditional gateways as data flows.
+6. Do not use DFD arrows to represent execution order.
+7. Do not introduce data stores that do not exist in the agreed architecture.
+8. Keep data ownership visible and consistent.
+9. Use the same names for entities, processes, stores, and flows across all diagrams.
+10. Avoid duplicating an entire external system as an internal Dispatcher process.
+
+## 3. System Context Diagram
+
+### Diagram DFD-00: Experiment Scheduling Platform Context
+
+The context diagram presents the entire Experiment Scheduling Platform as one process.
+
+The process is:
+
+`0. Experiment Scheduling Platform`
+
+External entities:
+
+- `E1 Researcher`
+- `E2 Infrastructure Administrator`
+- `E3 GitHub`
+- `E4 UOP`
+- `E5 Research Machine / Self-hosted Runner`
+
+The Dispatcher is included inside the system boundary represented by the central process. Do not represent it as an external entity in this diagram.
+
+### 3.1 External Entity Interactions
+
+#### E1 Researcher
+
+Data flows into the platform:
+- Experiment submission through a GitHub repository push.
+- Experiment metadata and execution configuration, indirectly provided through the GitHub Actions submission workflow.
+- Experiment cancellation request for an experiment owned by the researcher.
+
+Data flows out:
+- Experiment submission acknowledgement through GitHub Checks or workflow status.
+- Experiment status.
+- Queue position and estimated waiting time, where available.
+- Experiment execution result and failure information.
+- Cancellation result.
+
+The Researcher does not communicate directly with the Dispatcher administration interface.
+
+#### E2 Infrastructure Administrator
+
+Data flows into the platform:
+- Administrative experiment cancellation request.
+- Administrative queue or execution management request.
+- Infrastructure-related operational request.
+
+Data flows out:
+- Experiment and queue status.
+- Machine assignment and reservation information.
+- Scheduling and execution status.
+- Operational information about resource availability.
+- Cancellation and administrative operation results.
+
+The Infrastructure Administrator is one human actor. Do not introduce separate administrator or operator entities.
+
+#### E3 GitHub
+
+Data flows into the platform:
+- Experiment submission metadata delivered by the GitHub Actions workflow.
+- Workflow and job status information.
+- Runner availability and execution-related information.
+- Workflow completion and failure events.
+- Signed webhook event payloads.
+
+Data flows out:
+- Child workflow dispatch request.
+- GitHub Check Run updates.
+- Workflow and job queries.
+- Cancellation requests for relevant workflow runs, where supported.
+
+Important distinction:
+
+The experiment submission is an HTTPS POST sent directly from a GitHub Actions job to the Dispatcher Submission API.
+
+A GitHub webhook is a separate integration flow used for workflow execution tracking. Do not model the submission request as a webhook.
+
+#### E4 UOP
+
+Data flows into the platform:
+- Monitor inventory information.
+- Machine telemetry snapshots.
+- Resource utilization and health information exposed by the existing UOP API.
+
+Data flows out:
+- Telemetry queries.
+- Monitor identification and filtering criteria.
+
+Do not invent UOP endpoint names, DTO names, or metric identifiers. Use generic data-flow labels until the actual UOP repository and API contracts have been verified.
+
+#### E5 Research Machine / Self-hosted Runner
+
+Data flows into the platform:
+- Execution instructions delivered through GitHub Actions.
+- Experiment execution parameters.
+- Commit SHA and repository checkout information.
+
+Data flows out:
+- Workflow job execution status through GitHub.
+- Experiment logs and execution results through the GitHub workflow.
+- Machine telemetry through the UOP Agent to UOP.
+
+The research machine does not communicate directly with the Dispatcher for normal experiment execution unless a specific integration is introduced and verified.
+
+### 3.2 Context Diagram Constraints
+
+The context diagram must:
+- Contain one central platform process.
+- Show all five external entities.
+- Show the principal incoming and outgoing data flows.
+- Avoid internal Dispatcher processes and databases.
+- Avoid displaying internal UOP database structures.
+- Avoid displaying GitHub's internal architecture.
+
+## 4. Level 0 DFD
+
+### Diagram DFD-01: Platform Level 0 Decomposition
+
+Decompose the platform into the following major processes:
+
+| ID | Process | Responsibility |
+|---|---|---|
+| 1.0 | Experiment Submission | Receive and validate experiment submissions |
+| 2.0 | Queue and Lifecycle Management | Maintain experiment records, statuses, queue position, and history |
+| 3.0 | Resource Assessment | Collect and evaluate machine resource information |
+| 4.0 | Scheduling and Reservation | Select a machine and create a reservation |
+| 5.0 | Dispatch and Execution Tracking | Start GitHub workflows and track their execution |
+| 6.0 | Status and Administration | Provide status information and administrative operations |
+
+External entities:
+- E1 Researcher
+- E2 Infrastructure Administrator
+- E3 GitHub
+- E4 UOP
+- E5 Research Machine / Self-hosted Runner
+
+Data stores:
+- D1 Dispatcher SQLite
+- D2 UOP Data Store (external, owned by UOP)
+- D3 GitHub Repository and Workflow Data (external, owned by GitHub)
+
+D2 and D3 are shown only to clarify data ownership and external persistence boundaries. The Dispatcher does not own or directly manipulate their underlying databases.
+
+### 4.1 Process 1.0 — Experiment Submission
+
+Inputs:
+- Experiment submission metadata from GitHub Actions.
+- Repository and commit information.
+- Experiment execution configuration.
+- Submission authentication information.
+
+Outputs:
+- Validated experiment submission.
+- Submission rejection details.
+- New experiment identity.
+- Initial lifecycle status.
+- Submission acknowledgement data for GitHub Checks.
+
+Interactions:
+- E3 GitHub sends submission data to 1.0.
+- 1.0 validates the submission and forwards accepted experiment information to 2.0.
+- 1.0 may read or persist relevant submission information through D1, through the appropriate lifecycle management process.
+- 1.0 returns submission result data to E3.
+
+The process must not make machine scheduling decisions. Submission acceptance and machine allocation are separate responsibilities.
+
+### 4.2 Process 2.0 — Queue and Lifecycle Management
+
+Inputs:
+- Validated experiment submission from 1.0.
+- Scheduling decision and machine assignment from 4.0.
+- Execution status updates from 5.0.
+- Cancellation requests from 6.0.
+- Reconciliation results from execution tracking.
+
+Outputs:
+- Current experiment status.
+- Queue position and queue information.
+- Experiment lifecycle history.
+- Scheduling candidates and eligible queued experiments for 3.0 and 4.0.
+- Experiment data required by 5.0.
+- Status information for 6.0.
+
+Data store:
+- D1 Dispatcher SQLite.
+
+D1 contains Dispatcher-owned information:
+- Experiment identity.
+- Submission metadata.
+- Experiment status.
+- Queue order and position-related information.
+- Lifecycle history.
+- Machine reservations.
+- Experiment-to-machine assignment.
+- GitHub workflow correlation.
+- Webhook delivery and idempotency records.
+
+The exact physical schema is a design decision for implementation. The DFD describes logical data ownership, not individual SQL tables.
+
+### 4.3 Process 3.0 — Resource Assessment
+
+Inputs:
+- Machine inventory and monitor references.
+- Current telemetry snapshots from UOP.
+- GitHub runner and workflow/job state.
+- Active machine reservations from 2.0.
+- Scheduling requirements and resource requirements of queued experiments.
+
+Outputs:
+- Normalized machine resource information.
+- Machine health and availability assessment.
+- Resource eligibility information.
+- Resource assessment result for 4.0.
+
+External interaction:
+- 3.0 sends telemetry queries to E4 UOP.
+- E4 returns telemetry and monitor information.
+- 3.0 obtains GitHub runner and execution facts through the GitHub integration represented by 5.0 or its internal integration logic.
+- 3.0 obtains reservation information from 2.0.
+
+The process must combine three distinct sources of information:
+
+1. UOP telemetry describes machine condition and resource utilization.
+2. GitHub describes workflow and runner execution facts.
+3. Dispatcher reservations describe allocations already made by the scheduler.
+
+Do not treat GitHub runner availability as a complete representation of machine allocation. Dispatcher reservations are an independent source of scheduling information.
+
+### 4.4 Process 4.0 — Scheduling and Reservation
+
+Inputs:
+- Eligible queued experiments from 2.0.
+- Resource assessment results from 3.0.
+- Experiment resource requirements.
+- Current machine reservations.
+- Scheduling policy and constraints.
+
+Outputs:
+- Machine selection result.
+- Scheduling decision.
+- Machine reservation.
+- Experiment-to-machine assignment.
+- No-resource or deferred scheduling result.
+
+Interactions:
+- 4.0 receives resource assessment information from 3.0.
+- 4.0 reads relevant experiment and queue data through 2.0.
+- 4.0 returns the scheduling decision to 2.0.
+- 2.0 persists the resulting reservation and lifecycle update in D1.
+
+The reservation must be created safely so that concurrent scheduling operations cannot allocate the same machine resources inconsistently.
+
+The DFD must not represent a fixed maximum number of jobs per machine as an architectural rule. Resource eligibility and scheduling policy determine whether additional work can be allocated.
+
+### 4.5 Process 5.0 — Dispatch and Execution Tracking
+
+Inputs:
+- Scheduled experiment information.
+- Machine assignment and runner label.
+- Repository and commit SHA.
+- Experiment execution configuration.
+- GitHub workflow and job status.
+- GitHub webhook event payloads.
+- Cancellation and reconciliation information.
+
+Outputs:
+- Child workflow dispatch request.
+- GitHub Check Run update data.
+- Execution status update.
+- Workflow correlation information.
+- Execution result and failure information.
+- Cancellation outcome information.
+
+External interactions:
+
+With GitHub:
+- Send workflow dispatch requests.
+- Query workflow runs, jobs, and runner-related information.
+- Receive signed webhook event payloads.
+- Update Check Runs.
+- Request cancellation of workflow runs when appropriate.
+
+With the Research Machine / Self-hosted Runner:
+- GitHub Actions delivers the dispatched job to the selected runner.
+- The runner checks out the exact requested commit.
+- The runner executes the experiment.
+- Execution status and logs are reported through GitHub Actions.
+
+The Dispatcher tracks the execution using GitHub information and its own workflow correlation records. It does not execute the experiment locally.
+
+### 4.6 Process 6.0 — Status and Administration
+
+Inputs:
+- Researcher status and cancellation requests.
+- Infrastructure Administrator status and administrative requests.
+- Experiment and queue data from 2.0.
+- Execution and machine assignment information from 5.0.
+- Administrative operation results.
+
+Outputs:
+- Experiment status.
+- Queue position.
+- Estimated waiting time, where available.
+- Execution and failure information.
+- Cancellation requests.
+- Administrative operation results.
+
+Authorization:
+- Researchers may cancel only their own experiments.
+- The Infrastructure Administrator may inspect and cancel any experiment.
+- The Dispatcher must enforce these permissions.
+
+The researcher-facing status information is delivered through GitHub Checks or workflow status. Do not introduce a new researcher dashboard.
+
+The Infrastructure Administrator uses the existing UOP interface for infrastructure telemetry and the Dispatcher administration interface for queue and execution management.
+
+## 5. Level 1 Decompositions
+
+Create separate Level 1 diagrams for the major processes where internal data flows need to be explained.
+
+### Diagram DFD-02: Experiment Submission Decomposition
+
+Decompose process 1.0 into:
+
+| ID | Subprocess | Responsibility |
+|---|---|---|
+| 1.1 | Receive Submission | Accept the HTTPS submission request |
+| 1.2 | Authenticate Submission | Validate the submission credential |
+| 1.3 | Validate Metadata | Validate required submission fields |
+| 1.4 | Create Experiment Record | Create the experiment identity and initial record |
+| 1.5 | Return Submission Result | Return acceptance or rejection information |
+
+Data flows:
+
+1. GitHub Actions sends submission metadata and authentication information to 1.1.
+2. 1.1 forwards credential information to 1.2.
+3. 1.2 returns authentication result data to 1.1.
+4. Accepted submission data is forwarded to 1.3.
+5. 1.3 produces validated metadata or validation errors.
+6. Validated metadata is sent to 1.4.
+7. 1.4 creates the experiment record through the lifecycle management boundary and D1.
+8. 1.5 returns the submission result to GitHub Actions.
+
+The submission process must preserve enough information to identify:
+- Repository.
+- Commit SHA.
+- Experiment path or equivalent identifier.
+- Execution configuration.
+- Requesting researcher identity or another trusted ownership reference.
+- Submission correlation information.
+
+The actual metadata schema must be confirmed against the implementation contract.
+
+### Diagram DFD-03: Queue and Lifecycle Management Decomposition
+
+Decompose process 2.0 into:
+
+| ID | Subprocess | Responsibility |
+|---|---|---|
+| 2.1 | Register Experiment | Maintain the experiment record |
+| 2.2 | Manage Queue | Maintain queue membership and ordering |
+| 2.3 | Update Lifecycle Status | Apply lifecycle status changes |
+| 2.4 | Record Lifecycle History | Persist status and event history |
+| 2.5 | Provide Experiment Data | Provide experiment and queue information to other processes |
+
+Data store:
+- D1 Dispatcher SQLite.
+
+Required data flows:
+- New validated experiment data.
+- Experiment identity.
+- Queue membership and ordering data.
+- Current lifecycle status.
+- Lifecycle history entries.
+- Machine reservation and assignment data.
+- Workflow correlation data.
+- Experiment data returned to scheduling and tracking processes.
+
+The logical experiment statuses are:
+
+- `TO_DECIDE`
+- `SCHEDULED`
+- `QUEUED`
+- `RUNNING`
+- `COMPLETED`
+- `FAILED`
+- `CANCELLED`
+
+These statuses are data attributes maintained by the lifecycle management process.
+
+This DFD does not define permitted status transitions. Those belong in the State Machine diagrams.
+
+### Diagram DFD-04: Resource Assessment Decomposition
+
+Decompose process 3.0 into:
+
+| ID | Subprocess | Responsibility |
+|---|---|---|
+| 3.1 | Obtain Machine Inventory | Retrieve machine and monitor references |
+| 3.2 | Retrieve Telemetry | Request current telemetry from UOP |
+| 3.3 | Retrieve GitHub Execution Facts | Obtain runner, workflow, and job information |
+| 3.4 | Retrieve Active Reservations | Obtain current Dispatcher reservations |
+| 3.5 | Normalize Resource Data | Combine and normalize source information |
+| 3.6 | Assess Machine Eligibility | Produce resource eligibility information |
+
+Data flows:
+
+- Machine inventory query and response.
+- Monitor identification information.
+- Telemetry query and response.
+- Resource utilization and health information.
+- GitHub runner and workflow/job facts.
+- Active reservation information.
+- Normalized machine resource snapshot.
+- Resource eligibility result.
+
+Data ownership:
+- UOP owns telemetry and monitor inventory.
+- GitHub owns workflow, job, and runner facts.
+- Dispatcher owns machine mappings and reservations.
+
+Do not copy the full UOP telemetry database into Dispatcher SQLite. The Dispatcher consumes only the information required for scheduling and operational decisions.
+
+The diagram must not assume specific metric names, API endpoints, or telemetry DTO structures before UOP source verification.
+
+### Diagram DFD-05: Scheduling and Reservation Decomposition
+
+Decompose process 4.0 into:
+
+| ID | Subprocess | Responsibility |
+|---|---|---|
+| 4.1 | Obtain Scheduling Candidates | Retrieve queued experiments eligible for scheduling |
+| 4.2 | Match Requirements | Compare experiment requirements with machine capabilities |
+| 4.3 | Evaluate Resource Availability | Evaluate telemetry, GitHub facts, and reservations |
+| 4.4 | Select Machine | Choose the most suitable eligible machine |
+| 4.5 | Create Reservation | Persist the machine allocation |
+| 4.6 | Return Scheduling Decision | Return assignment or deferred scheduling result |
+
+Inputs:
+- Queue and experiment information.
+- Experiment resource requirements.
+- Machine resource snapshots.
+- Runner and workflow state.
+- Active machine reservations.
+- Scheduling policy.
+
+Outputs:
+- Selected machine.
+- Machine reservation data.
+- Experiment-to-machine assignment.
+- Scheduling decision.
+- No eligible machine result.
+
+The diagram must show that a successful selection produces a reservation before dispatch is treated as accepted by the execution integration.
+
+The reservation and scheduling decision must be persisted through the Dispatcher lifecycle and persistence boundary.
+
+The diagram should not prescribe a specific scheduling algorithm. Ranking, scoring, fairness, and optimization details belong in the scheduling design.
+
+### Diagram DFD-06: Dispatch and Execution Tracking Decomposition
+
+Decompose process 5.0 into:
+
+| ID | Subprocess | Responsibility |
+|---|---|---|
+| 5.1 | Prepare Workflow Dispatch | Prepare the child workflow request |
+| 5.2 | Dispatch Workflow | Submit workflow_dispatch request to GitHub |
+| 5.3 | Correlate Workflow Execution | Associate experiment with GitHub workflow run |
+| 5.4 | Receive Webhook Event | Receive and validate GitHub webhook delivery |
+| 5.5 | Reconcile Execution State | Compare GitHub execution facts with Dispatcher state |
+| 5.6 | Update Experiment Status | Send lifecycle updates to 2.0 |
+| 5.7 | Update GitHub Check Run | Publish status and queue information |
+
+Data flows:
+
+- Experiment execution parameters.
+- Commit SHA.
+- Repository and workflow reference.
+- Selected machine and runner label.
+- Workflow dispatch request.
+- Workflow dispatch response.
+- Workflow run identifier.
+- Experiment-to-workflow correlation record.
+- Signed webhook payload.
+- Webhook delivery identifier.
+- Workflow and job status.
+- Execution completion or failure information.
+- Lifecycle update.
+- Check Run update request and result.
+
+The child workflow must receive enough information to:
+- Check out the exact requested commit.
+- Identify the experiment to execute.
+- Locate the experiment script or execution entry point.
+- Select the assigned self-hosted runner.
+- Report execution through GitHub Actions.
+
+Webhook processing must support idempotency. Repeated delivery of the same event must not produce duplicate lifecycle updates.
+
+Polling and reconciliation provide a recovery mechanism when webhook events are delayed, duplicated, or missed.
+
+### Diagram DFD-07: Status and Administration Decomposition
+
+Decompose process 6.0 into:
+
+| ID | Subprocess | Responsibility |
+|---|---|---|
+| 6.1 | Receive Status Request | Accept status or queue information requests |
+| 6.2 | Retrieve Experiment Information | Retrieve experiment and lifecycle data |
+| 6.3 | Retrieve Queue Information | Retrieve queue position and scheduling information |
+| 6.4 | Authenticate Administrative Request | Validate requester identity and permissions |
+| 6.5 | Process Cancellation Request | Apply ownership and administrative authorization rules |
+| 6.6 | Return Operation Result | Return status or administrative result |
+
+Data flows:
+- Researcher status request.
+- Administrator status request.
+- Researcher cancellation request.
+- Administrator cancellation request.
+- Requester identity and authorization data.
+- Experiment ownership information.
+- Current experiment status.
+- Queue position and estimated waiting time.
+- Cancellation command.
+- Cancellation outcome.
+
+Authorization rules:
+- Researcher: access to permitted experiment information and cancellation of own experiments.
+- Infrastructure Administrator: administrative access to all experiments and cancellation of any experiment.
+
+The diagram must not show a second administrator role or a separate operator entity.
+
+The actual cancellation behavior depends on the experiment lifecycle status and the ability to confirm cancellation through GitHub and the runner execution environment.
+
+## 6. Data Store Definitions and Ownership
+
+### D1 — Dispatcher SQLite
+
+Owner: Dispatcher.
+
+Purpose:
+Persist all data required for queue management, lifecycle tracking, scheduling, reservations, and execution correlation.
+
+Logical data groups:
+
+**Experiment Records**
+- Experiment identifier.
+- Repository reference.
+- Commit SHA.
+- Experiment path or execution reference.
+- Submission metadata.
+- Requesting researcher reference.
+- Current experiment status.
+
+**Queue and Lifecycle**
+- Queue membership.
+- Queue ordering information.
+- Lifecycle history.
+- Scheduling decisions.
+- Relevant timestamps.
+
+**Machine Reservations**
+- Machine identifier.
+- Experiment identifier.
+- Reservation status.
+- Reservation-related metadata.
+
+**Workflow Correlation**
+- Experiment identifier.
+- GitHub workflow run identifier.
+- Repository and workflow references.
+- Selected machine reference.
+- Execution tracking information.
+
+**Webhook Delivery and Idempotency**
+- Webhook delivery identifier.
+- Event type.
+- Processing status.
+- Relevant correlation information.
+
+D1 is the authoritative source for experiment lifecycle and scheduling state.
+
+### D2 — UOP Data Store
+
+Owner: UOP.
+
+Purpose:
+Persist monitor inventory and infrastructure observations collected by UOP Agents.
+
+The Dispatcher accesses this information through the UOP API.
+
+The DFD may show:
+- Monitor inventory.
+- Machine telemetry.
+- Resource utilization.
+- Machine health information.
+
+Do not show UOP internal database tables or implementation-specific classes unless they have been verified against the actual UOP repository.
+
+The Dispatcher must not become the owner of UOP observations.
+
+### D3 — GitHub Repository and Workflow Data
+
+Owner: GitHub.
+
+Purpose:
+Represent GitHub-managed repository and execution information.
+
+Logical data groups:
+- Repository metadata.
+- Commit information.
+- Workflow definitions.
+- Workflow runs.
+- Workflow jobs.
+- Runner information.
+- Check Runs.
+- Workflow execution logs and results.
+- Webhook event deliveries.
+
+The Dispatcher accesses this information through GitHub APIs and webhook events.
+
+The DFD must not imply that the Dispatcher owns or directly modifies GitHub's internal storage.
+
+## 7. Important Data Flows
+
+Use consistent names for these flows across the diagrams.
+
+| Flow ID | Name | Source | Destination |
+|---|---|---|---|
+| F01 | Experiment Submission Metadata | GitHub Actions | Submission Process |
+| F02 | Submission Authentication Data | GitHub Actions | Submission Process |
+| F03 | Submission Validation Result | Submission Process | GitHub Actions |
+| F04 | Validated Experiment Data | Submission Process | Lifecycle Management |
+| F05 | Experiment and Queue Data | Lifecycle Management | Scheduler |
+| F06 | Telemetry Query | Dispatcher | UOP |
+| F07 | Telemetry Response | UOP | Dispatcher |
+| F08 | Machine Inventory Data | UOP | Dispatcher |
+| F09 | GitHub Runner and Workflow Facts | GitHub | Dispatcher |
+| F10 | Active Reservation Data | Lifecycle Management | Scheduler |
+| F11 | Resource Assessment Result | Resource Assessment | Scheduler |
+| F12 | Scheduling Decision | Scheduler | Lifecycle Management |
+| F13 | Machine Reservation Data | Scheduler | Lifecycle Management |
+| F14 | Workflow Dispatch Request | Dispatcher | GitHub |
+| F15 | Workflow Dispatch Result | GitHub | Dispatcher |
+| F16 | Workflow Webhook Event | GitHub | Dispatcher |
+| F17 | Workflow Correlation Data | Execution Tracking | Lifecycle Management |
+| F18 | Execution Status Update | Execution Tracking | Lifecycle Management |
+| F19 | GitHub Check Run Update | Dispatcher | GitHub |
+| F20 | Experiment Status Information | Dispatcher | Researcher |
+| F21 | Administrative Status Information | Dispatcher | Infrastructure Administrator |
+| F22 | Experiment Cancellation Request | Researcher or Administrator | Dispatcher |
+| F23 | Workflow Cancellation Request | Dispatcher | GitHub |
+| F24 | Experiment Execution Parameters | GitHub Actions | Research Machine / Self-hosted Runner |
+| F25 | Experiment Execution Result | Research Machine / Self-hosted Runner | GitHub |
+| F26 | Machine Telemetry | Research Machine / UOP Agent | UOP |
+
+Some flows are logical representations of data transferred through an integration boundary. Their presence does not imply a direct network connection between the two endpoints.
+
+For example, the researcher-facing status flow is delivered through GitHub Checks rather than a new Dispatcher dashboard.
+
+## 8. Data Ownership Rules
+
+The DFD diagrams must make ownership explicit.
+
+| Data | Authoritative Owner |
+|---|---|
+| Experiment identity and submission metadata | Dispatcher |
+| Experiment lifecycle status and history | Dispatcher |
+| Queue order and position | Dispatcher |
+| Scheduling decisions | Dispatcher |
+| Machine reservations | Dispatcher |
+| Experiment-to-machine assignment | Dispatcher |
+| Experiment-to-workflow correlation | Dispatcher |
+| Repository and commit information | GitHub |
+| Workflow definitions and execution facts | GitHub |
+| Runner and job state | GitHub |
+| Monitor inventory | UOP |
+| Machine telemetry and observations | UOP |
+
+The Scheduler combines data from these sources but does not take ownership of their underlying domains.
+
+Do not create a second queue or a separate lifecycle database in GitHub or UOP.
+
+## 9. Consistency and Validation Rules
+
+All DFD diagrams must satisfy the following conditions:
+
+1. The Context Diagram must balance with Level 0. Every external data flow shown at the system boundary must be represented in the corresponding Level 0 process decomposition.
+2. Each Level 1 diagram must balance with its parent Level 0 process. Inputs and outputs crossing the parent boundary must remain consistent.
+3. Internal subprocess flows must not introduce new external interactions that are absent from the parent process.
+4. Data stores must have explicit owners.
+5. Every persistent write to Dispatcher-owned state must pass through the relevant Dispatcher process.
+6. GitHub and UOP data stores must remain external to Dispatcher persistence.
+7. No process may bypass Dispatcher ownership of experiment lifecycle and scheduling state.
+8. The diagrams must distinguish submission requests from GitHub webhook events.
+9. The diagrams must distinguish machine telemetry from GitHub runner state and Dispatcher reservations.
+10. The diagrams must not show the Dispatcher executing experiment scripts.
+11. The diagrams must not imply that a machine is available merely because its GitHub runner is online.
+12. The diagrams must not model lifecycle statuses as control-flow arrows.
+
+## 10. Explicitly Excluded Elements
+
+Do not introduce the following components or data stores:
+
+- RabbitMQ.
+- Redis.
+- Kubernetes.
+- ClearML runtime or ClearML scheduler.
+- A second independent scheduler.
+- Local Python Executor inside the Dispatcher.
+- Notification Service.
+- A new researcher dashboard.
+- A separate Agent ID mapping when the existing UOP Monitor ID is sufficient.
+- A separate administrator or infrastructure operator actor.
+
+The Dispatcher remains a standalone FastAPI application with SQLite persistence.
+
+The existing UOP remains the infrastructure observability platform.
+
+GitHub Actions remains the execution mechanism.
+
+## 11. Items to Confirm Before Finalizing Detailed DFDs
+
+The following details require verification or an explicit design decision:
+
+1. Exact experiment submission metadata schema.
+2. Exact GitHub workflow and Check Run integration contracts.
+3. Actual UOP API endpoints and response DTOs.
+4. Actual UOP telemetry metrics available for scheduling.
+5. Machine-to-runner-label and machine-to-UOP-Monitor-ID mapping.
+6. Queue priority and ordering policy.
+7. ETA calculation method and the conditions under which ETA is displayed.
+8. Telemetry freshness requirements.
+9. Resource thresholds and machine eligibility rules.
+10. GitHub polling and reconciliation intervals.
+11. Webhook event types that must be processed.
+12. Cancellation semantics for scheduled, queued, and running experiments.
+13. How maintenance or temporary machine unavailability is represented.
+14. Whether reservation expiration or recovery rules are required after Dispatcher failure.
+
+Do not invent these details in the diagrams. Mark unresolved elements as assumptions or items to confirm.
+
+## 12. Expected Deliverables
+
+Create the following diagrams in the `dfd` directory:
+
+| Diagram ID | Diagram Name |
+|---|---|
+| DFD-00 | Experiment Scheduling Platform Context |
+| DFD-01 | Platform Level 0 Decomposition |
+| DFD-02 | Experiment Submission Decomposition |
+| DFD-03 | Queue and Lifecycle Management Decomposition |
+| DFD-04 | Resource Assessment Decomposition |
+| DFD-05 | Scheduling and Reservation Decomposition |
+| DFD-06 | Dispatch and Execution Tracking Decomposition |
+| DFD-07 | Status and Administration Decomposition |
+
+All diagrams must use Gane-Sarson notation and consistent identifiers.
+
+The diagrams should be readable independently but must also form one coherent hierarchy.
+
+The final result must describe the agreed architecture rather than introduce new implementation components.

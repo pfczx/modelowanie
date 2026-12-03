@@ -1,0 +1,1192 @@
+# Use Case and Textual Analysis Specification
+
+## 1. Purpose
+
+This document defines the Use Case Diagram and textual Use Case specifications for the Experiment Scheduling Platform.
+
+The models describe:
+- Who interacts with the platform.
+- What goals each actor achieves.
+- Which system functions are available.
+- How the platform responds to normal and exceptional scenarios.
+- Which requirements are satisfied by each use case.
+
+The Use Case model describes externally observable system behavior. It must not reproduce internal class structures or implementation details.
+
+## 2. System Boundary
+
+System name:
+
+`Experiment Scheduling Platform`
+
+The system boundary includes:
+- Experiment submission handling.
+- Queue and lifecycle management.
+- Resource assessment.
+- Scheduling and machine reservation.
+- GitHub workflow dispatch integration.
+- Execution tracking.
+- Status reporting.
+- Cancellation.
+- Administration.
+- Recovery and reconciliation.
+
+External systems:
+- GitHub.
+- UOP.
+- Self-hosted GitHub Runner.
+
+## 3. Actors
+
+### 3.1 Researcher
+
+Description:
+
+A research team member who submits and monitors experiments.
+
+Responsibilities:
+- Submit experiment source code through GitHub.
+- Provide required metadata through repository conventions.
+- Inspect experiment status.
+- Cancel experiments owned by the researcher.
+
+### 3.2 Infrastructure Administrator
+
+Description:
+
+The single person responsible for infrastructure and platform administration.
+
+Responsibilities:
+- Inspect experiment and queue information.
+- Inspect scheduling decisions and reservations.
+- Inspect infrastructure through UOP.
+- Cancel any experiment.
+- Investigate failures.
+- Perform operational recovery.
+
+Do not create a separate Infrastructure Operator or another administrator actor.
+
+### 3.3 GitHub
+
+Description:
+
+External software system providing repository events, workflow execution, runner coordination, API access, and webhooks.
+
+### 3.4 UOP
+
+Description:
+
+External observability system providing monitor inventory and infrastructure telemetry.
+
+### 3.5 Self-hosted GitHub Runner
+
+Description:
+
+Execution environment installed on research machines and used by GitHub Actions to execute experiments.
+
+## 4. Use Case Diagram
+
+### Diagram UC-01: Experiment Scheduling Platform Use Cases
+
+Create one system boundary containing the following use cases.
+
+### 4.1 Submission Use Cases
+
+- `UC-01 Submit Experiment`
+- `UC-02 Validate Experiment Submission`
+- `UC-03 Register Experiment`
+
+Primary actor: GitHub
+
+Supporting actor: Researcher
+
+The Researcher initiates the process by pushing experiment code. GitHub triggers the submission workflow, which sends the metadata to the Dispatcher.
+
+### 4.2 Queue and Scheduling Use Cases
+
+- `UC-04 Manage Experiment Queue`
+- `UC-05 Assess Machine Resources`
+- `UC-06 Select Research Machine`
+- `UC-07 Reserve Research Machine`
+
+Primary system actor: Dispatcher internal scheduling responsibilities
+
+Supporting actors:
+- UOP
+- GitHub
+
+### 4.3 Execution Use Cases
+
+- `UC-08 Dispatch Experiment Workflow`
+- `UC-09 Execute Experiment`
+- `UC-10 Track Experiment Execution`
+- `UC-11 Reconcile Execution State`
+
+Supporting actors:
+- GitHub
+- Self-hosted GitHub Runner
+
+### 4.4 Status Use Cases
+
+- `UC-12 View Experiment Status`
+- `UC-13 View Queue Information`
+- `UC-14 Publish GitHub Check Run`
+
+Primary actor:
+- Researcher
+
+Supporting actor:
+- GitHub
+
+### 4.5 Cancellation Use Cases
+
+- `UC-15 Cancel Own Experiment`
+- `UC-16 Cancel Any Experiment`
+
+Primary actors:
+- Researcher for UC-15.
+- Infrastructure Administrator for UC-16.
+
+### 4.6 Administration Use Cases
+
+- `UC-17 Inspect All Experiments`
+- `UC-18 Inspect Queue and Reservations`
+- `UC-19 Inspect Scheduling Decisions`
+- `UC-20 Inspect Infrastructure Telemetry`
+- `UC-21 Recover Interrupted Operations`
+- `UC-22 Manage Machine Availability`
+
+Primary actor:
+- Infrastructure Administrator
+
+Supporting actor:
+- UOP
+
+`UC-22` represents the required administrative capability to prevent scheduling on machines temporarily unavailable for operational reasons. The exact maintenance mechanism remains subject to confirmation.
+
+## 5. Use Case Relationships
+
+Use `include` and `extend` relationships only when their semantics are justified.
+
+Recommended relationships:
+
+### UC-01 Submit Experiment
+
+`include`:
+- UC-02 Validate Experiment Submission.
+- UC-03 Register Experiment.
+
+The submission process requires validation and registration.
+
+### UC-05 Assess Machine Resources
+
+`include`:
+- Retrieve UOP telemetry.
+- Retrieve GitHub runner and execution facts.
+- Retrieve Dispatcher reservations.
+
+These may be represented as supporting use cases or internal subprocesses if the modeling tool supports them appropriately.
+
+### UC-06 Select Research Machine
+
+`include`:
+- UC-05 Assess Machine Resources.
+- UC-07 Reserve Research Machine.
+
+Machine selection requires resource assessment and successful reservation.
+
+### UC-08 Dispatch Experiment Workflow
+
+`include`:
+- UC-07 Reserve Research Machine.
+
+A workflow must not be dispatched using an unreserved machine allocation.
+
+### UC-10 Track Experiment Execution
+
+`include`:
+- Process GitHub execution information.
+- Update experiment lifecycle.
+- Publish status where appropriate.
+
+### UC-11 Reconcile Execution State
+
+May be included in:
+- Recovery of interrupted operations.
+- Resolution of uncertain dispatch outcomes.
+- Resolution of uncertain cancellation outcomes.
+
+### UC-15 Cancel Own Experiment
+
+`include`:
+- Authenticate requester.
+- Verify experiment ownership.
+- Process cancellation.
+
+### UC-16 Cancel Any Experiment
+
+`include`:
+- Authenticate administrator.
+- Verify administrative authorization.
+- Process cancellation.
+
+### UC-20 Inspect Infrastructure Telemetry
+
+The Infrastructure Administrator interacts with UOP.
+
+The Dispatcher may independently retrieve the same telemetry through its UOP integration. These are separate interaction paths and must not be confused.
+
+## 6. Textual Use Case Specifications
+
+Use the following template for each use case:
+
+- ID.
+- Name.
+- Primary actor.
+- Supporting actors.
+- Goal.
+- Preconditions.
+- Trigger.
+- Main success scenario.
+- Alternative flows.
+- Postconditions.
+- Related requirements.
+
+## 7. UC-01: Submit Experiment
+
+**Primary actor:** Researcher
+
+**Supporting actors:** GitHub, Dispatcher
+
+**Goal:** Register a new experiment for automatic scheduling.
+
+**Preconditions:**
+- Researcher has access to a configured repository.
+- Submission workflow is enabled.
+- Dispatcher is reachable.
+
+**Trigger:**
+Researcher pushes experiment code to GitHub.
+
+**Main success scenario:**
+1. Researcher pushes experiment code.
+2. GitHub triggers the submission workflow.
+3. GitHub Actions starts the `decide` job.
+4. The workflow collects experiment metadata.
+5. GitHub Actions sends an HTTPS POST request to Dispatcher.
+6. Dispatcher authenticates the request.
+7. Dispatcher validates the metadata.
+8. Dispatcher creates a persistent experiment record.
+9. Experiment receives an identifier and initial status `TO_DECIDE`.
+10. Dispatcher returns an acceptance response.
+11. GitHub reports successful submission.
+
+**Alternative flows:**
+
+A1 — Invalid credentials:
+- Dispatcher rejects the request.
+- No experiment is registered.
+- GitHub reports submission failure.
+
+A2 — Invalid metadata:
+- Dispatcher returns validation errors.
+- No experiment enters the queue.
+
+A3 — Dispatcher unavailable:
+- Submission workflow receives a communication error.
+- GitHub reports that submission could not be completed.
+- A safe retry may be performed.
+
+A4 — Duplicate submission:
+- Dispatcher applies the defined idempotency policy.
+- Duplicate experiment creation is prevented where requests represent the same logical submission.
+
+**Postconditions:**
+- A valid submission is persisted.
+- The experiment can be identified through its unique identifier.
+
+**Related requirements:** FR-001 to FR-008.
+
+## 8. UC-02: Validate Experiment Submission
+
+**Primary actor:** GitHub
+
+**Supporting actor:** Dispatcher
+
+**Goal:** Ensure that an incoming experiment submission contains valid information.
+
+**Preconditions:**
+- Submission request has been received.
+
+**Trigger:**
+Dispatcher receives a submission request.
+
+**Main success scenario:**
+1. Dispatcher authenticates the submission.
+2. Dispatcher validates the repository reference.
+3. Dispatcher validates the commit SHA.
+4. Dispatcher validates the experiment execution reference.
+5. Dispatcher validates required configuration.
+6. Dispatcher validates requester or ownership information.
+7. Dispatcher accepts the validated metadata.
+
+**Alternative flows:**
+
+A1 — Authentication failure:
+- Request is rejected.
+
+A2 — Missing mandatory field:
+- Validation fails.
+- An error response is returned.
+
+A3 — Invalid execution reference:
+- Submission is rejected.
+
+**Postconditions:**
+- Validated metadata is available for registration.
+- Invalid metadata is not persisted as an accepted experiment.
+
+**Related requirements:** FR-004, FR-005.
+
+## 9. UC-03: Register Experiment
+
+**Primary actor:** Dispatcher
+
+**Goal:** Persist a new experiment and initialize its lifecycle.
+
+**Preconditions:**
+- Submission metadata has passed validation.
+
+**Trigger:**
+Dispatcher accepts a valid submission.
+
+**Main success scenario:**
+1. Dispatcher creates an experiment identifier.
+2. Dispatcher stores submission metadata.
+3. Dispatcher initializes lifecycle status to `TO_DECIDE`.
+4. Dispatcher records relevant submission information.
+5. Dispatcher confirms persistence.
+
+**Alternative flows:**
+
+A1 — Database failure:
+- Registration is not acknowledged as successful.
+- The failure is reported.
+
+A2 — Duplicate identity:
+- The configured idempotency policy is applied.
+
+**Postconditions:**
+- A persistent experiment record exists.
+
+**Related requirements:** FR-006, FR-008.
+
+## 10. UC-04: Manage Experiment Queue
+
+**Primary actor:** Dispatcher
+
+**Goal:** Maintain a consistent queue of experiments awaiting scheduling.
+
+**Preconditions:**
+- At least one experiment has been registered.
+
+**Trigger:**
+A new experiment is registered or a scheduling-related event occurs.
+
+**Main success scenario:**
+1. Dispatcher identifies experiments eligible for scheduling.
+2. Dispatcher maintains queue membership.
+3. Dispatcher applies the configured ordering policy.
+4. Dispatcher provides queue information to the Scheduler.
+5. Queue state is persisted.
+
+**Alternative flows:**
+
+A1 — No eligible experiments:
+- Queue remains unchanged.
+
+A2 — Dispatcher restart:
+- Queue state is restored from SQLite.
+
+**Postconditions:**
+- Queue state remains consistent and recoverable.
+
+**Related requirements:** FR-009 to FR-014.
+
+## 11. UC-05: Assess Machine Resources
+
+**Primary actor:** Dispatcher
+
+**Supporting actors:** UOP, GitHub
+
+**Goal:** Determine which research machines are suitable for an experiment.
+
+**Preconditions:**
+- At least one experiment requires scheduling.
+- Machine mappings are configured.
+
+**Trigger:**
+Scheduler requests a resource assessment.
+
+**Main success scenario:**
+1. Dispatcher retrieves the configured machine inventory.
+2. Dispatcher queries UOP for telemetry.
+3. Dispatcher retrieves relevant GitHub runner and workflow facts.
+4. Dispatcher retrieves its active reservations.
+5. Dispatcher normalizes the available information.
+6. Dispatcher evaluates machine eligibility.
+7. Dispatcher returns an assessment result.
+
+**Alternative flows:**
+
+A1 — UOP unavailable:
+- Required telemetry is considered unavailable.
+- The safety policy is applied.
+
+A2 — GitHub unavailable:
+- Runner state cannot be confirmed.
+- The safety policy is applied.
+
+A3 — Stale telemetry:
+- Affected machine is excluded or handled according to the configured policy.
+
+A4 — Missing machine mapping:
+- Machine is not considered safely schedulable.
+
+**Postconditions:**
+- Scheduler receives resource eligibility information.
+
+**Related requirements:** FR-015 to FR-020.
+
+## 12. UC-06: Select Research Machine
+
+**Primary actor:** Dispatcher
+
+**Goal:** Select an eligible machine for an experiment.
+
+**Preconditions:**
+- Experiment is eligible for scheduling.
+- Resource assessment information is available.
+
+**Trigger:**
+Scheduler evaluates the experiment.
+
+**Main success scenario:**
+1. Scheduler retrieves experiment requirements.
+2. Scheduler obtains machine eligibility information.
+3. Scheduler compares eligible machines.
+4. Scheduler applies the scheduling policy.
+5. Scheduler selects a machine.
+6. Scheduler prepares a scheduling decision.
+
+**Alternative flows:**
+
+A1 — No eligible machine:
+- Experiment remains in `TO_DECIDE`.
+- No reservation is created.
+- Scheduling may be retried later.
+
+A2 — Resource information changes:
+- Assessment is repeated before allocation.
+
+**Postconditions:**
+- A candidate machine is selected or scheduling is deferred.
+
+**Related requirements:** FR-021 to FR-023.
+
+## 13. UC-07: Reserve Research Machine
+
+**Primary actor:** Dispatcher
+
+**Goal:** Protect the selected machine allocation before workflow dispatch.
+
+**Preconditions:**
+- Scheduler has selected an eligible machine.
+
+**Trigger:**
+Scheduler requests reservation creation.
+
+**Main success scenario:**
+1. Dispatcher validates the current allocation state.
+2. Dispatcher checks conflicting reservations.
+3. Dispatcher creates a reservation.
+4. Dispatcher persists the reservation.
+5. Dispatcher associates the reservation with the experiment.
+6. Dispatcher confirms reservation creation.
+7. Experiment lifecycle becomes `SCHEDULED`.
+
+**Alternative flows:**
+
+A1 — Reservation conflict:
+- Reservation creation is rejected.
+- Scheduler reevaluates machine selection.
+
+A2 — Persistence failure:
+- Reservation is not treated as successfully created.
+- Workflow dispatch is not performed.
+
+**Postconditions:**
+- A persistent reservation exists.
+
+**Related requirements:** FR-024 to FR-026.
+
+## 14. UC-08: Dispatch Experiment Workflow
+
+**Primary actor:** Dispatcher
+
+**Supporting actor:** GitHub
+
+**Goal:** Start an experiment execution workflow on the selected research machine.
+
+**Preconditions:**
+- Experiment is scheduled.
+- Machine reservation exists.
+- Repository and commit information are available.
+
+**Trigger:**
+Scheduler requests workflow dispatch.
+
+**Main success scenario:**
+1. Dispatcher prepares the workflow dispatch request.
+2. Dispatcher includes the exact commit SHA.
+3. Dispatcher includes the experiment execution reference.
+4. Dispatcher includes the selected runner label.
+5. Dispatcher sends the request to GitHub API.
+6. GitHub accepts the dispatch request.
+7. Dispatcher records workflow correlation information when available.
+8. Experiment lifecycle progresses to `QUEUED`.
+
+**Alternative flows:**
+
+A1 — GitHub rejects the request:
+- Dispatch failure is recorded.
+- Reservation is handled according to the failure policy.
+
+A2 — API timeout:
+- Dispatch outcome is treated as unknown.
+- Dispatcher queries GitHub before retrying.
+
+A3 — Runner unavailable:
+- Workflow remains pending or fails according to GitHub behavior.
+- Dispatcher retains the relevant execution and reservation information.
+
+**Postconditions:**
+- A workflow is dispatched or a recoverable failure is recorded.
+
+**Related requirements:** FR-027 to FR-032.
+
+## 15. UC-09: Execute Experiment
+
+**Primary actor:** GitHub
+
+**Supporting actor:** Self-hosted GitHub Runner
+
+**Goal:** Execute the submitted experiment on the selected research machine.
+
+**Preconditions:**
+- Workflow dispatch has been accepted.
+- Matching runner is available.
+- Experiment execution configuration is valid.
+
+**Trigger:**
+GitHub assigns the workflow job to a self-hosted runner.
+
+**Main success scenario:**
+1. GitHub assigns the job.
+2. Runner receives the job.
+3. Runner checks out the exact commit SHA.
+4. Runner loads the experiment configuration.
+5. Runner executes the experiment.
+6. GitHub Actions records execution progress.
+7. GitHub reports the final execution outcome.
+
+**Alternative flows:**
+
+A1 — Runner unavailable:
+- Execution remains pending or fails.
+
+A2 — Checkout failure:
+- Workflow fails.
+- Failure is reported through GitHub.
+
+A3 — Experiment script failure:
+- Workflow reports failed execution.
+
+A4 — Cancellation:
+- GitHub Actions stops the job according to its cancellation behavior.
+
+**Postconditions:**
+- Execution result is available through GitHub.
+
+**Related requirements:** FR-028 to FR-032.
+
+## 16. UC-10: Track Experiment Execution
+
+**Primary actor:** Dispatcher
+
+**Supporting actor:** GitHub
+
+**Goal:** Maintain the experiment lifecycle according to execution progress.
+
+**Preconditions:**
+- A workflow has been dispatched.
+- Workflow correlation information is available or recoverable.
+
+**Trigger:**
+A webhook event or reconciliation operation provides execution information.
+
+**Main success scenario:**
+1. Dispatcher receives execution information.
+2. Dispatcher verifies event authenticity where applicable.
+3. Dispatcher resolves the experiment correlation.
+4. Dispatcher determines the execution outcome.
+5. Dispatcher updates experiment lifecycle state.
+6. Dispatcher records lifecycle history.
+7. Dispatcher resolves the reservation when safe.
+8. Dispatcher publishes updated status.
+
+**Alternative flows:**
+
+A1 — Duplicate webhook:
+- Delivery is recognized.
+- No duplicate lifecycle update occurs.
+
+A2 — Unknown workflow:
+- Event is not assigned to an arbitrary experiment.
+- Operational investigation may be required.
+
+A3 — Missing webhook:
+- Reconciliation retrieves execution state from GitHub.
+
+A4 — Conflicting state:
+- Dispatcher preserves safe state and performs reconciliation.
+
+**Postconditions:**
+- Dispatcher lifecycle information reflects confirmed execution state.
+
+**Related requirements:** FR-033 to FR-040.
+
+## 17. UC-11: Reconcile Execution State
+
+**Primary actor:** Dispatcher
+
+**Supporting actor:** GitHub
+
+**Goal:** Resolve inconsistencies between Dispatcher state and GitHub execution information.
+
+**Preconditions:**
+- An experiment has an associated or potentially associated workflow.
+- Reconciliation is required.
+
+**Trigger:**
+Periodic reconciliation, restart recovery, or detection of uncertain execution state.
+
+**Main success scenario:**
+1. Dispatcher identifies unresolved experiments.
+2. Dispatcher retrieves relevant workflow and job information.
+3. Dispatcher matches GitHub records with experiment correlations.
+4. Dispatcher compares external and internal state.
+5. Dispatcher applies verified lifecycle updates.
+6. Dispatcher resolves reservations when safe.
+7. Dispatcher records the reconciliation result.
+
+**Alternative flows:**
+
+A1 — GitHub unavailable:
+- Current persistent state is retained.
+- Reconciliation is retried.
+
+A2 — No matching workflow:
+- Experiment remains unresolved until the applicable dispatch policy is applied.
+
+A3 — Multiple possible matches:
+- No arbitrary correlation is performed.
+- Administrator investigation may be required.
+
+**Postconditions:**
+- Confirmed inconsistencies are resolved.
+- Uncertain states remain explicitly identifiable.
+
+**Related requirements:** FR-040, FR-055 to FR-060.
+
+## 18. UC-12: View Experiment Status
+
+**Primary actor:** Researcher
+
+**Supporting actor:** GitHub
+
+**Goal:** Inspect the status of an experiment submitted by the researcher.
+
+**Preconditions:**
+- Experiment has been submitted.
+- GitHub Check Run information is available.
+
+**Trigger:**
+Researcher opens the relevant GitHub Check Run or workflow status.
+
+**Main success scenario:**
+1. Researcher opens the GitHub repository.
+2. Researcher inspects the relevant commit or pull request checks.
+3. GitHub displays the Check Run.
+4. Researcher reads the experiment identifier and current status.
+5. Researcher may inspect queue or execution information.
+
+**Alternative flows:**
+
+A1 — Check Run not yet updated:
+- Researcher sees the latest available information.
+- Dispatcher updates it after the next relevant lifecycle event.
+
+A2 — Experiment information unavailable:
+- GitHub displays the available workflow information.
+
+**Postconditions:**
+- Researcher can inspect the latest published experiment status.
+
+**Related requirements:** FR-039, FR-041, FR-042.
+
+## 19. UC-13: View Queue Information
+
+**Primary actor:** Researcher
+
+**Supporting actor:** GitHub
+
+**Goal:** Understand the experiment's position in the scheduling queue.
+
+**Preconditions:**
+- Experiment is awaiting scheduling or execution.
+- Queue information is available.
+
+**Trigger:**
+Researcher inspects the relevant GitHub Check Run.
+
+**Main success scenario:**
+1. Researcher opens the experiment status.
+2. GitHub displays queue information published by Dispatcher.
+3. Researcher sees the current queue position.
+4. If available, researcher sees an estimated waiting time.
+
+**Alternative flows:**
+
+A1 — No queue position:
+- Experiment is not currently waiting in the queue.
+- The status explains the current lifecycle state.
+
+A2 — ETA unavailable:
+- No estimate is displayed or the interface indicates that it is unavailable.
+
+**Postconditions:**
+- Researcher receives current queue information.
+
+**Related requirements:** FR-012, FR-013, FR-042.
+
+## 20. UC-14: Publish GitHub Check Run
+
+**Primary actor:** Dispatcher
+
+**Supporting actor:** GitHub
+
+**Goal:** Publish experiment lifecycle information through GitHub.
+
+**Preconditions:**
+- Experiment has an associated commit.
+- Dispatcher has status information to publish.
+
+**Trigger:**
+A relevant submission, scheduling, execution, or cancellation event occurs.
+
+**Main success scenario:**
+1. Dispatcher retrieves experiment lifecycle information.
+2. Dispatcher prepares the Check Run update.
+3. Dispatcher includes the experiment identifier.
+4. Dispatcher includes status and relevant information.
+5. Dispatcher sends the update to GitHub API.
+6. GitHub stores and displays the Check Run.
+
+**Alternative flows:**
+
+A1 — GitHub API unavailable:
+- Update failure is recorded.
+- A safe retry is performed later.
+
+A2 — Check Run does not exist:
+- Dispatcher follows the configured create-or-update policy.
+
+**Postconditions:**
+- GitHub contains the latest successfully published experiment status.
+
+**Related requirements:** FR-039, FR-041, FR-042.
+
+## 21. UC-15: Cancel Own Experiment
+
+**Primary actor:** Researcher
+
+**Supporting actor:** Dispatcher
+
+**Goal:** Cancel an experiment owned by the researcher.
+
+**Preconditions:**
+- Researcher is authenticated.
+- Experiment exists.
+- Researcher owns the experiment.
+
+**Trigger:**
+Researcher submits a cancellation request.
+
+**Main success scenario:**
+1. Researcher requests cancellation.
+2. Dispatcher authenticates the requester.
+3. Dispatcher verifies ownership.
+4. Dispatcher retrieves experiment state.
+5. Dispatcher evaluates cancellation applicability.
+6. Dispatcher records the cancellation request.
+7. Dispatcher requests workflow cancellation when necessary.
+8. Dispatcher verifies the execution outcome.
+9. Dispatcher updates the experiment to `CANCELLED` only after confirmation.
+10. Dispatcher updates GitHub status.
+
+**Alternative flows:**
+
+A1 — Requester is not the owner:
+- Request is rejected.
+
+A2 — Experiment already completed:
+- Cancellation is rejected as no longer applicable.
+
+A3 — Cancellation outcome unknown:
+- Dispatcher retains the unresolved state.
+- Reconciliation is performed.
+
+A4 — GitHub cancellation fails:
+- Failure is reported.
+- Reservation is not released unsafely.
+
+**Postconditions:**
+- Experiment is cancelled only after confirmation.
+
+**Related requirements:** FR-045, FR-047 to FR-050.
+
+## 22. UC-16: Cancel Any Experiment
+
+**Primary actor:** Infrastructure Administrator
+
+**Supporting actor:** Dispatcher
+
+**Goal:** Cancel any registered experiment.
+
+**Preconditions:**
+- Administrator is authenticated.
+- Experiment exists.
+
+**Trigger:**
+Infrastructure Administrator requests cancellation.
+
+**Main success scenario:**
+1. Administrator submits cancellation request.
+2. Dispatcher authenticates administrator.
+3. Dispatcher verifies administrative authorization.
+4. Dispatcher retrieves experiment state.
+5. Dispatcher evaluates cancellation applicability.
+6. Dispatcher records the request.
+7. Dispatcher requests workflow cancellation if required.
+8. Dispatcher verifies execution state.
+9. Dispatcher updates the experiment when cancellation is confirmed.
+10. Dispatcher returns the result.
+
+**Alternative flows:**
+
+A1 — Authorization fails:
+- Request is rejected.
+
+A2 — Experiment already completed:
+- Cancellation is not applicable.
+
+A3 — Workflow cancellation uncertain:
+- Experiment remains unresolved until reconciliation.
+
+**Postconditions:**
+- Administrative cancellation outcome is recorded.
+
+**Related requirements:** FR-046 to FR-050.
+
+## 23. UC-17: Inspect All Experiments
+
+**Primary actor:** Infrastructure Administrator
+
+**Goal:** View all registered experiments.
+
+**Preconditions:**
+- Administrator is authenticated.
+
+**Trigger:**
+Administrator requests experiment information.
+
+**Main success scenario:**
+1. Administrator opens Dispatcher administration operations.
+2. Dispatcher authenticates the request.
+3. Dispatcher retrieves experiment records.
+4. Dispatcher returns experiment identifiers, statuses, and relevant metadata.
+5. Administrator inspects the results.
+
+**Alternative flows:**
+
+A1 — Unauthorized request:
+- Access is rejected.
+
+A2 — No experiments:
+- Empty result is returned.
+
+**Postconditions:**
+- Administrator can inspect the registered experiment set.
+
+**Related requirements:** FR-043, FR-053.
+
+## 24. UC-18: Inspect Queue and Reservations
+
+**Primary actor:** Infrastructure Administrator
+
+**Goal:** Inspect current queue and machine allocation state.
+
+**Preconditions:**
+- Administrator is authenticated.
+
+**Trigger:**
+Administrator requests queue or reservation information.
+
+**Main success scenario:**
+1. Administrator requests queue information.
+2. Dispatcher retrieves queue state.
+3. Dispatcher retrieves active reservations.
+4. Dispatcher returns experiment and machine associations.
+5. Administrator inspects the allocation state.
+
+**Alternative flows:**
+
+A1 — Persistence unavailable:
+- Request fails.
+- Failure is recorded.
+
+**Postconditions:**
+- Administrator can inspect queue and reservation state.
+
+**Related requirements:** FR-044, FR-053.
+
+## 25. UC-19: Inspect Scheduling Decisions
+
+**Primary actor:** Infrastructure Administrator
+
+**Goal:** Understand why an experiment was assigned to a machine or deferred.
+
+**Preconditions:**
+- Scheduling information has been recorded.
+
+**Trigger:**
+Administrator requests scheduling decision details.
+
+**Main success scenario:**
+1. Administrator requests scheduling information.
+2. Dispatcher retrieves relevant decision records.
+3. Dispatcher returns the selected machine or deferred outcome.
+4. Administrator inspects the result and relevant resource assessment information.
+
+**Alternative flows:**
+
+A1 — No decision exists:
+- Dispatcher reports that scheduling has not yet been completed.
+
+**Postconditions:**
+- Administrator can inspect recorded scheduling decisions.
+
+**Related requirements:** FR-026, FR-043, FR-053.
+
+## 26. UC-20: Inspect Infrastructure Telemetry
+
+**Primary actor:** Infrastructure Administrator
+
+**Supporting actor:** UOP
+
+**Goal:** Inspect the health and utilization of research machines.
+
+**Preconditions:**
+- UOP is available.
+- Administrator has access to UOP.
+
+**Trigger:**
+Administrator opens the existing UOP interface.
+
+**Main success scenario:**
+1. Administrator opens UOP.
+2. UOP displays configured research machines.
+3. Administrator selects a machine.
+4. UOP displays available telemetry and health information.
+5. Administrator evaluates infrastructure condition.
+
+**Alternative flows:**
+
+A1 — Machine telemetry unavailable:
+- UOP indicates missing or unavailable observations.
+
+A2 — Machine not registered:
+- Machine is not available in the monitor inventory.
+
+**Postconditions:**
+- Administrator can inspect available infrastructure information.
+
+**Related requirements:** FR-051.
+
+## 27. UC-21: Recover Interrupted Operations
+
+**Primary actor:** Infrastructure Administrator
+
+**Supporting actor:** GitHub, Dispatcher
+
+**Goal:** Restore consistent operation after a Dispatcher restart or external integration failure.
+
+**Preconditions:**
+- An interrupted operation or inconsistent state has been detected.
+
+**Trigger:**
+Dispatcher startup, reconciliation cycle, or administrative recovery action.
+
+**Main success scenario:**
+1. Dispatcher loads persisted state.
+2. Dispatcher identifies unresolved experiments and reservations.
+3. Dispatcher retrieves relevant GitHub workflow information.
+4. Dispatcher compares external and internal state.
+5. Dispatcher resolves confirmed outcomes.
+6. Dispatcher retains uncertain reservations.
+7. Dispatcher records recovery results.
+8. Administrator inspects unresolved operations.
+
+**Alternative flows:**
+
+A1 — GitHub unavailable:
+- Recovery remains incomplete.
+- Persisted state is retained.
+
+A2 — Ambiguous workflow correlation:
+- Operation is flagged for investigation.
+
+A3 — SQLite unavailable:
+- Dispatcher does not resume scheduling.
+
+**Postconditions:**
+- Recoverable operations are reconciled.
+- Uncertain operations remain protected.
+
+**Related requirements:** FR-055 to FR-060.
+
+## 28. UC-22: Manage Machine Availability
+
+**Primary actor:** Infrastructure Administrator
+
+**Goal:** Prevent scheduling on machines that are temporarily unavailable.
+
+**Preconditions:**
+- Administrator is authenticated.
+- Machine mapping exists.
+
+**Trigger:**
+Administrator identifies a machine that must be excluded from scheduling.
+
+**Main success scenario:**
+1. Administrator requests a machine availability change.
+2. Dispatcher verifies administrative authorization.
+3. Dispatcher validates the machine reference.
+4. Dispatcher records the availability configuration.
+5. Scheduler excludes the machine from new allocations.
+6. Administrator can inspect the updated configuration.
+
+**Alternative flows:**
+
+A1 — Machine has active experiments:
+- Existing executions are not silently terminated.
+- Exclusion affects future scheduling according to the configured policy.
+
+A2 — Invalid machine mapping:
+- Request is rejected.
+
+**Postconditions:**
+- Machine scheduling eligibility reflects the administrative configuration.
+
+**Related requirements:** FR-054, FR-052.
+
+## 29. Actor-to-Use Case Matrix
+
+| Use Case | Researcher | Infrastructure Administrator | GitHub | UOP | Self-hosted Runner |
+|---|---|---|---|---|---|
+| UC-01 Submit Experiment | Initiates | | Participates | | |
+| UC-02 Validate Submission | | | Participates | | |
+| UC-03 Register Experiment | | | | | |
+| UC-04 Manage Queue | | | | | |
+| UC-05 Assess Resources | | | Participates | Participates | |
+| UC-06 Select Machine | | | | | |
+| UC-07 Reserve Machine | | | | | |
+| UC-08 Dispatch Workflow | | | Participates | | |
+| UC-09 Execute Experiment | | | Coordinates | | Executes |
+| UC-10 Track Execution | | | Provides events | | |
+| UC-11 Reconcile State | | | Provides state | | |
+| UC-12 View Status | Initiates | | Displays | | |
+| UC-13 View Queue | Initiates | | Displays | | |
+| UC-14 Publish Check Run | | | Receives update | | |
+| UC-15 Cancel Own Experiment | Initiates | | Participates | | |
+| UC-16 Cancel Any Experiment | | Initiates | Participates | | |
+| UC-17 Inspect All Experiments | | Initiates | | | |
+| UC-18 Inspect Queue | | Initiates | | | |
+| UC-19 Inspect Scheduling | | Initiates | | | |
+| UC-20 Inspect Telemetry | | Initiates | | Provides data | |
+| UC-21 Recover Operations | | Initiates / supervises | Provides state | | |
+| UC-22 Manage Machine Availability | | Initiates | | | |
+
+## 30. Requirement Traceability
+
+| Use Case | Functional Requirements |
+|---|---|
+| UC-01 | FR-001 to FR-008 |
+| UC-02 | FR-004, FR-005 |
+| UC-03 | FR-006 |
+| UC-04 | FR-009 to FR-014 |
+| UC-05 | FR-015 to FR-020 |
+| UC-06 | FR-021 to FR-023 |
+| UC-07 | FR-024 to FR-026 |
+| UC-08 | FR-027, FR-031, FR-032 |
+| UC-09 | FR-028 to FR-030 |
+| UC-10 | FR-033 to FR-040 |
+| UC-11 | FR-040, FR-055 to FR-060 |
+| UC-12 | FR-039, FR-041 |
+| UC-13 | FR-012, FR-013, FR-042 |
+| UC-14 | FR-039 |
+| UC-15 | FR-045, FR-047 to FR-050 |
+| UC-16 | FR-046 to FR-050 |
+| UC-17 | FR-043 |
+| UC-18 | FR-044, FR-053 |
+| UC-19 | FR-026, FR-043, FR-053 |
+| UC-20 | FR-051 |
+| UC-21 | FR-055 to FR-060 |
+| UC-22 | FR-052, FR-054 |
+
+## 31. Modeling Rules
+
+1. Use UML 2.x Use Case Diagram notation.
+2. Keep the system boundary explicit.
+3. Use only the agreed human actors.
+4. Model GitHub and UOP as external software actors.
+5. Model the self-hosted runner as an external execution actor.
+6. Do not model individual Dispatcher classes as actors.
+7. Do not model SQLite as an actor.
+8. Use `include` for mandatory reused behavior.
+9. Use `extend` only for optional or conditional behavior.
+10. Keep textual use cases consistent with the diagram.
+11. Do not describe internal implementation sequences in the Use Case Diagram.
+12. Keep requirement traceability updated.
+
+## 32. Final Deliverables
+
+Create:
+
+- UC-01: Experiment Scheduling Platform Use Case Diagram.
+- UC-02 to UC-22: Textual Use Case Specifications.
+
+The Use Case model must provide a clear description of the platform's externally observable behavior and actor responsibilities.
+
+The final model must remain consistent with the functional requirements, DFD, BPMN, sequence diagrams, and state machine models.

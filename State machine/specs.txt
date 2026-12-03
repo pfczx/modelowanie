@@ -1,0 +1,373 @@
+# State Machine Diagrams Specification
+
+## 1. Purpose
+
+This document defines the state machine models for the Experiment Scheduling Platform.
+
+The primary objective is to describe the lifecycle of an experiment from submission to final outcome.
+
+Additional state models describe:
+- Machine reservations.
+- Workflow dispatch and execution tracking.
+- Cancellation requests.
+- Webhook delivery processing.
+
+The models must distinguish Dispatcher-owned experiment state from GitHub-owned workflow state.
+
+## 2. Modeling Notation
+
+Use UML 2.x State Machine Diagram notation.
+
+Required elements:
+- Initial pseudostate.
+- States.
+- Transitions.
+- Trigger events.
+- Guards.
+- Transition effects.
+- Final states.
+- Composite states where useful.
+
+Use event names that describe what actually happened.
+
+Do not treat an HTTP request as proof that an external operation succeeded.
+
+## 3. SM-01: Experiment Lifecycle State Machine
+
+### 3.1 Purpose
+
+This is the primary state machine.
+
+It defines the authoritative experiment lifecycle managed by Dispatcher.
+
+### 3.2 States
+
+The experiment must use exactly the following lifecycle statuses:
+
+| State | Meaning |
+|---|---|
+| `TO_DECIDE` | Submission accepted; scheduling decision has not yet been completed |
+| `SCHEDULED` | Machine selected and reservation created |
+| `QUEUED` | Execution workflow dispatched and waiting for runner execution |
+| `RUNNING` | Experiment execution has started |
+| `COMPLETED` | Execution completed successfully |
+| `FAILED` | Execution failed |
+| `CANCELLED` | Cancellation has been confirmed |
+
+### 3.3 Initial State
+
+Initial state:
+
+`TO_DECIDE`
+
+The state is entered after successful submission validation and persistence.
+
+### 3.4 Main Transitions
+
+| Source | Trigger / Condition | Destination |
+|---|---|---|
+| Initial | Submission accepted and persisted | TO_DECIDE |
+| TO_DECIDE | Eligible machine selected and reservation persisted | SCHEDULED |
+| SCHEDULED | Workflow dispatch accepted | QUEUED |
+| QUEUED | Workflow execution starts | RUNNING |
+| RUNNING | Workflow completes successfully | COMPLETED |
+| RUNNING | Workflow completes with failure | FAILED |
+| TO_DECIDE | Cancellation confirmed | CANCELLED |
+| SCHEDULED | Cancellation confirmed | CANCELLED |
+| QUEUED | Cancellation confirmed | CANCELLED |
+| RUNNING | Execution cancellation confirmed | CANCELLED |
+
+### 3.5 Scheduling Deferral
+
+No additional lifecycle status is introduced for a lack of resources.
+
+When no eligible machine exists:
+- The experiment remains in `TO_DECIDE`.
+- The scheduling attempt may be recorded in history.
+- The Scheduler may reevaluate the experiment later.
+
+Do not add statuses such as `WAITING_FOR_RESOURCES`, `PENDING`, or `BLOCKED` to the required lifecycle baseline.
+
+### 3.6 Transition Conditions
+
+`TO_DECIDE` to `SCHEDULED`:
+- An eligible machine has been selected.
+- Reservation creation succeeded.
+- The reservation is persisted.
+
+`SCHEDULED` to `QUEUED`:
+- GitHub workflow dispatch was accepted.
+- The dispatch operation is sufficiently correlated with the experiment.
+
+`QUEUED` to `RUNNING`:
+- GitHub provides evidence that execution has started.
+
+`RUNNING` to `COMPLETED`:
+- GitHub confirms successful workflow completion.
+
+`RUNNING` to `FAILED`:
+- GitHub confirms failed execution.
+
+Transitions to `CANCELLED`:
+- The cancellation outcome has been confirmed according to the cancellation policy.
+- The system has sufficient evidence that the experiment will not continue executing.
+
+### 3.7 Terminal States
+
+Terminal states:
+- `COMPLETED`
+- `FAILED`
+- `CANCELLED`
+
+These states represent final experiment outcomes.
+
+A new execution requires a new experiment submission unless a separate rerun policy is explicitly introduced.
+
+### 3.8 Important Restrictions
+
+Do not:
+- Move an experiment to `COMPLETED` based only on a successful dispatch request.
+- Move an experiment to `CANCELLED` merely because a cancellation request was sent.
+- Move an experiment to `FAILED` solely because a temporary API query failed.
+- Release a machine reservation when execution state is uncertain.
+- Treat GitHub workflow status and experiment lifecycle status as the same state machine.
+
+### 3.9 Dispatch Failure
+
+A dispatch failure requires careful handling.
+
+If GitHub definitively rejects a workflow dispatch:
+- The experiment must not remain represented as successfully queued.
+- The failure must be recorded.
+- The system must apply the documented retry or failure policy.
+
+If the dispatch outcome is unknown:
+- The experiment must not be blindly dispatched again.
+- The Dispatcher must reconcile with GitHub.
+- The existing reservation must remain protected until the outcome is resolved.
+
+The final lifecycle representation of a permanently failed pre-execution dispatch operation must be specified during implementation. Do not introduce an additional public lifecycle status without updating the baseline.
+
+## 4. SM-02: Machine Reservation State Machine
+
+### 4.1 Purpose
+
+This model describes the lifecycle of a machine reservation.
+
+A reservation is separate from the experiment lifecycle.
+
+### 4.2 Suggested Reservation States
+
+- `CREATED`
+- `DISPATCH_PENDING`
+- `ACTIVE`
+- `RELEASE_PENDING`
+- `RELEASED`
+- `REQUIRES_RECONCILIATION`
+
+These are reservation states, not experiment statuses.
+
+### 4.3 Main Transitions
+
+| Source | Trigger | Destination |
+|---|---|---|
+| Initial | Reservation successfully persisted | CREATED |
+| CREATED | Dispatch operation begins | DISPATCH_PENDING |
+| DISPATCH_PENDING | Workflow dispatch confirmed | ACTIVE |
+| DISPATCH_PENDING | Dispatch definitively rejected | RELEASE_PENDING |
+| DISPATCH_PENDING | Dispatch outcome unknown | REQUIRES_RECONCILIATION |
+| ACTIVE | Experiment execution completes | RELEASE_PENDING |
+| ACTIVE | Confirmed cancellation | RELEASE_PENDING |
+| ACTIVE | Execution state becomes uncertain | REQUIRES_RECONCILIATION |
+| RELEASE_PENDING | Reservation release succeeds | RELEASED |
+| REQUIRES_RECONCILIATION | External execution state confirmed | ACTIVE or RELEASE_PENDING |
+
+### 4.4 Reservation Rules
+
+- Reservation creation must be persisted.
+- A reservation protects the selected machine allocation.
+- Reservations must not be released merely because an API request timed out.
+- Reconciliation must establish whether the workflow is still active.
+- Released reservations must not be treated as active allocations.
+- Reservation identity must be associated with the experiment and machine.
+
+## 5. SM-03: GitHub Workflow Execution State
+
+### 5.1 Purpose
+
+This model represents the external execution state observed by Dispatcher.
+
+It is not the authoritative experiment lifecycle.
+
+### 5.2 Logical States
+
+Use the following logical states where they correspond to actual GitHub information:
+
+- `NOT_DISPATCHED`
+- `DISPATCH_REQUESTED`
+- `QUEUED`
+- `IN_PROGRESS`
+- `COMPLETED_SUCCESS`
+- `COMPLETED_FAILURE`
+- `CANCELLED`
+- `UNKNOWN`
+
+These are normalized integration states, not necessarily literal GitHub API enum values.
+
+### 5.3 Main Transitions
+
+- `NOT_DISPATCHED` to `DISPATCH_REQUESTED`: Dispatcher sends workflow dispatch.
+- `DISPATCH_REQUESTED` to `QUEUED`: GitHub confirms a workflow run.
+- `DISPATCH_REQUESTED` to `UNKNOWN`: Dispatch response is uncertain.
+- `QUEUED` to `IN_PROGRESS`: GitHub reports execution started.
+- `IN_PROGRESS` to `COMPLETED_SUCCESS`: GitHub confirms success.
+- `IN_PROGRESS` to `COMPLETED_FAILURE`: GitHub confirms failure.
+- `QUEUED` or `IN_PROGRESS` to `CANCELLED`: GitHub confirms cancellation.
+- `UNKNOWN` to a confirmed state: Reconciliation retrieves reliable execution information.
+
+The exact mapping from GitHub API fields to normalized states must be defined in the integration implementation.
+
+## 6. SM-04: Cancellation Request State Machine
+
+### 6.1 Purpose
+
+This model separates cancellation request processing from the experiment lifecycle.
+
+A cancellation request may remain unresolved even when the experiment lifecycle still shows `RUNNING` or another nonterminal status.
+
+### 6.2 States
+
+- `RECEIVED`
+- `AUTHORIZED`
+- `REJECTED`
+- `REQUESTED`
+- `CONFIRMED`
+- `FAILED`
+- `UNKNOWN`
+
+### 6.3 Main Transitions
+
+| Source | Trigger | Destination |
+|---|---|---|
+| Initial | Cancellation request received | RECEIVED |
+| RECEIVED | Authorization succeeds | AUTHORIZED |
+| RECEIVED | Authorization fails | REJECTED |
+| AUTHORIZED | Cancellation operation submitted | REQUESTED |
+| AUTHORIZED | Cancellation is not applicable | REJECTED |
+| REQUESTED | Execution cancellation confirmed | CONFIRMED |
+| REQUESTED | Cancellation definitively fails | FAILED |
+| REQUESTED | Outcome cannot be established | UNKNOWN |
+| UNKNOWN | Reconciliation confirms cancellation | CONFIRMED |
+| UNKNOWN | Reconciliation confirms execution continues | REQUESTED or FAILED according to retry policy |
+
+### 6.4 Cancellation Rules
+
+- `REQUESTED` does not mean `CONFIRMED`.
+- `FAILED` does not mean the experiment has stopped.
+- `UNKNOWN` requires reconciliation.
+- The experiment enters `CANCELLED` only after cancellation confirmation.
+- A researcher request requires ownership verification.
+- An administrator request requires administrator authorization.
+
+## 7. SM-05: Webhook Delivery Processing
+
+### 7.1 Purpose
+
+This model describes the processing lifecycle of an incoming GitHub webhook delivery.
+
+### 7.2 States
+
+- `RECEIVED`
+- `SIGNATURE_VALIDATED`
+- `SIGNATURE_REJECTED`
+- `PROCESSING`
+- `PROCESSED`
+- `DUPLICATE`
+- `FAILED`
+- `RETRYABLE_FAILURE`
+
+### 7.3 Main Transitions
+
+- Initial to `RECEIVED`: Webhook arrives.
+- `RECEIVED` to `SIGNATURE_VALIDATED`: HMAC verification succeeds.
+- `RECEIVED` to `SIGNATURE_REJECTED`: HMAC verification fails.
+- `SIGNATURE_VALIDATED` to `PROCESSING`: Payload is accepted for processing.
+- `PROCESSING` to `PROCESSED`: Lifecycle update and delivery record are persisted.
+- `SIGNATURE_VALIDATED` to `DUPLICATE`: Delivery identifier was already processed.
+- `PROCESSING` to `FAILED`: Permanent processing error.
+- `PROCESSING` to `RETRYABLE_FAILURE`: Temporary failure.
+- `RETRYABLE_FAILURE` to `PROCESSING`: Safe retry begins.
+
+### 7.4 Webhook Rules
+
+- Signature validation precedes event processing.
+- Delivery identity is used for idempotency.
+- Duplicate deliveries must not create duplicate lifecycle updates.
+- Processing results must be persistent.
+- Unknown workflow correlation must not update an arbitrary experiment.
+
+## 8. Relationship Between State Machines
+
+The models represent different concerns:
+
+| Model | Owner | Purpose |
+|---|---|---|
+| Experiment Lifecycle | Dispatcher | Authoritative experiment status |
+| Machine Reservation | Dispatcher | Allocation protection |
+| Workflow Execution | GitHub, observed by Dispatcher | External execution status |
+| Cancellation Request | Dispatcher | Cancellation operation tracking |
+| Webhook Delivery | Dispatcher | Event delivery processing |
+
+The models must be connected conceptually without merging their states.
+
+Example:
+
+1. Experiment is `RUNNING`.
+2. Cancellation request enters `REQUESTED`.
+3. GitHub workflow is still `IN_PROGRESS`.
+4. Cancellation outcome becomes `UNKNOWN`.
+5. Reconciliation confirms that execution has stopped.
+6. Cancellation request becomes `CONFIRMED`.
+7. Experiment lifecycle becomes `CANCELLED`.
+8. Reservation moves to `RELEASE_PENDING`, then `RELEASED`.
+
+## 9. State Persistence Requirements
+
+Persist enough information to reconstruct operational state after a Dispatcher restart.
+
+At minimum:
+- Current experiment status.
+- Lifecycle history.
+- Reservation status.
+- Workflow correlation.
+- Cancellation request state.
+- Webhook delivery processing state.
+
+The final physical database schema is defined separately.
+
+## 10. Deliverables
+
+Create the following diagrams:
+
+| ID | Name |
+|---|---|
+| SM-01 | Experiment Lifecycle State Machine |
+| SM-02 | Machine Reservation State Machine |
+| SM-03 | GitHub Workflow Execution State |
+| SM-04 | Cancellation Request State Machine |
+| SM-05 | Webhook Delivery Processing State |
+
+## 11. Validation Rules
+
+Before accepting the diagrams as final, verify:
+
+1. Experiment lifecycle uses exactly seven agreed statuses.
+2. Terminal states are clearly identified.
+3. Scheduling deferral does not introduce a new experiment status.
+4. Reservation state is separate from experiment state.
+5. GitHub workflow state is separate from experiment state.
+6. Cancellation request acceptance is separate from confirmed cancellation.
+7. Uncertain external outcomes require reconciliation.
+8. Reservations are not released unsafely.
+9. All state transitions have identifiable triggers and conditions.
+10. State ownership is consistent with the architecture.

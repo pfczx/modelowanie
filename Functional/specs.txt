@@ -1,0 +1,1143 @@
+# Functional Requirements Specification
+
+## 1. Purpose
+
+This document defines the functional requirements of the Experiment Scheduling Platform.
+
+It specifies the required system behavior, including:
+
+- Experiment submission.
+- Submission validation and authentication.
+- Experiment queue management.
+- Resource assessment.
+- Machine selection and reservation.
+- GitHub Actions workflow dispatch.
+- Execution tracking.
+- Experiment lifecycle management.
+- Status reporting.
+- Experiment cancellation.
+- Infrastructure administration.
+- Recovery and reconciliation.
+
+The requirements describe what the platform must do, not the internal implementation details of every component.
+
+The target architecture consists of:
+
+- GitHub Actions for experiment submission and execution.
+- A standalone FastAPI Dispatcher.
+- SQLite persistence owned by the Dispatcher.
+- The existing UOP platform for infrastructure telemetry.
+- Self-hosted GitHub Actions runners installed on research machines.
+- GitHub APIs and webhooks for execution integration.
+
+## 2. Scope
+
+### 2.1 In Scope
+
+The system must support:
+
+1. Automated experiment submission following a repository push.
+2. Centralized queue and lifecycle management.
+3. Resource-aware scheduling across research machines.
+4. Machine reservation before experiment dispatch.
+5. Execution through GitHub Actions and self-hosted runners.
+6. Execution status tracking.
+7. Researcher access to their experiment status through GitHub.
+8. Administrative access to all experiments.
+9. Authorized cancellation.
+10. Recovery from interrupted Dispatcher operations.
+11. Reconciliation between Dispatcher and GitHub execution state.
+12. Integration with UOP for infrastructure observability.
+
+### 2.2 Out of Scope
+
+The following capabilities are not part of this system:
+
+- Experiment code development and version control.
+- Replacement of GitHub Actions.
+- Replacement of UOP.
+- A new researcher-facing web dashboard.
+- Email or messaging notifications.
+- Distributed task execution managed directly by the Dispatcher.
+- A second independent experiment scheduler.
+- Experiment result analysis or scientific interpretation.
+- Automated provisioning of new physical machines.
+- Full high-availability deployment with standby Dispatchers.
+- Historical experiment migration from ClearML.
+
+## 3. Actors
+
+The system has two human actors.
+
+### 3.1 Researcher
+
+A Researcher:
+- Submits experiments by pushing code to a GitHub repository.
+- Provides experiment metadata through the agreed repository and workflow conventions.
+- Receives submission and execution information through GitHub.
+- Views the status of their experiments.
+- Cancels experiments they own.
+
+### 3.2 Infrastructure Administrator
+
+The Infrastructure Administrator is the single human actor responsible for infrastructure and platform administration.
+
+The administrator:
+- Inspects infrastructure telemetry using UOP.
+- Inspects experiment and queue state using Dispatcher administration operations.
+- Views all experiments.
+- Cancels any experiment.
+- Performs operational recovery and maintenance activities.
+- Manages the transition between manual and automated experiment execution.
+
+Do not introduce a separate Infrastructure Operator or another administrator actor.
+
+### 3.3 External Systems
+
+| System | Responsibility |
+|---|---|
+| GitHub Actions | Submission workflow and experiment execution workflow |
+| GitHub API | Workflow dispatch, execution queries, and Check Run updates |
+| GitHub Webhooks | Deliver execution-related events to the Dispatcher |
+| UOP | Provide machine inventory and telemetry |
+| Self-hosted GitHub Runner | Execute experiment workflows on research machines |
+
+## 4. Requirement Conventions
+
+Each requirement has:
+
+- A unique identifier.
+- A short title.
+- A priority.
+- A description using mandatory language.
+- Acceptance criteria.
+
+Priority levels:
+
+| Priority | Meaning |
+|---|---|
+| Must | Required for the initial usable system |
+| Should | Important capability that should be implemented unless a justified constraint prevents it |
+| Could | Optional improvement that is not required for the initial implementation |
+
+Requirements use the word **shall** to indicate mandatory behavior.
+
+Acceptance criteria describe observable results that can be verified through tests or operational checks.
+
+## 5. Experiment Submission
+
+### FR-001 — Automatic Submission Trigger
+
+Priority: Must
+
+The system shall support automatic experiment submission initiated by a push to a configured GitHub repository.
+
+Acceptance criteria:
+- A configured repository push triggers the submission workflow.
+- The submission workflow executes a short `decide` job.
+- The job collects the required experiment metadata.
+- The job sends a submission request directly to the Dispatcher.
+- The submission process does not require a human to manually register the experiment in the Dispatcher.
+
+### FR-002 — Submission Metadata Collection
+
+Priority: Must
+
+The submission workflow shall collect the metadata required to identify and execute an experiment.
+
+The metadata shall include, at minimum:
+- Repository reference.
+- Commit SHA.
+- Experiment path or equivalent execution reference.
+- Required execution configuration.
+- Trusted requester or ownership reference.
+- Submission correlation information.
+
+Acceptance criteria:
+- A valid submission contains all required metadata.
+- The submitted commit SHA identifies the exact revision to execute.
+- The Dispatcher receives sufficient information to distinguish one experiment submission from another.
+- Missing mandatory metadata causes a validation failure.
+
+The final metadata schema shall be documented separately and kept consistent between GitHub Actions and the Dispatcher.
+
+### FR-003 — Direct Dispatcher Submission
+
+Priority: Must
+
+The submission workflow shall send experiment metadata to the Dispatcher through a direct HTTPS request.
+
+Acceptance criteria:
+- The submission workflow sends an HTTPS POST request to the Dispatcher Submission API.
+- The request includes the required authentication information.
+- The request body contains the experiment submission metadata.
+- The submission mechanism does not depend on an incoming GitHub webhook.
+
+### FR-004 — Submission Authentication
+
+Priority: Must
+
+The Dispatcher shall authenticate submission requests using a dedicated submission credential.
+
+Acceptance criteria:
+- A request containing a valid credential may proceed to validation.
+- A request containing a missing or invalid credential is rejected.
+- Authentication failures do not create experiment records.
+- Submission credentials are not exposed in experiment metadata or GitHub Check Run output.
+
+### FR-005 — Submission Validation
+
+Priority: Must
+
+The Dispatcher shall validate incoming experiment submission data before accepting an experiment.
+
+Acceptance criteria:
+- Required fields are checked.
+- Invalid field values are rejected.
+- Invalid repository or execution references are rejected according to the configured validation policy.
+- Validation errors are returned in a form that the submission workflow can report.
+- Rejected submissions do not enter the experiment queue.
+
+### FR-006 — Experiment Registration
+
+Priority: Must
+
+The Dispatcher shall create a persistent experiment record for every accepted submission.
+
+Acceptance criteria:
+- Every accepted experiment receives a unique identifier.
+- The record contains the validated submission metadata.
+- The initial lifecycle status is `TO_DECIDE`.
+- The record survives a Dispatcher restart.
+- The experiment can be retrieved using its identifier.
+
+### FR-007 — Submission Acknowledgement
+
+Priority: Must
+
+The system shall make the submission result available to the submitting GitHub workflow.
+
+Acceptance criteria:
+- An accepted submission is distinguishable from a rejected submission.
+- The acknowledgement includes an experiment reference.
+- Rejection information identifies the reason when possible.
+- GitHub Checks or workflow output provides a useful submission result.
+
+### FR-008 — Submission Idempotency
+
+Priority: Should
+
+The Dispatcher should support safe handling of repeated submission requests.
+
+Acceptance criteria:
+- Repeated delivery of the same logical submission does not silently create duplicate experiments.
+- The Dispatcher can identify a repeated request using a defined idempotency or submission identity mechanism.
+- The original experiment reference can be returned or otherwise identified.
+- Distinct submissions are not incorrectly merged.
+
+The exact idempotency key and duplicate-submission policy must be defined before implementation.
+
+## 6. Queue and Lifecycle Management
+
+### FR-009 — Centralized Queue Ownership
+
+Priority: Must
+
+The Dispatcher shall be the sole owner of the experiment queue.
+
+Acceptance criteria:
+- Accepted experiments are registered in Dispatcher-owned persistence.
+- Queue membership is managed by the Dispatcher.
+- Queue ordering is managed by the Dispatcher.
+- No second independent scheduler or queue is introduced.
+- GitHub workflow state does not replace Dispatcher queue state.
+
+### FR-010 — Experiment Lifecycle Status
+
+Priority: Must
+
+The Dispatcher shall maintain one authoritative lifecycle status for each experiment.
+
+The supported statuses are:
+
+- `TO_DECIDE`
+- `SCHEDULED`
+- `QUEUED`
+- `RUNNING`
+- `COMPLETED`
+- `FAILED`
+- `CANCELLED`
+
+Acceptance criteria:
+- Each experiment has one current lifecycle status.
+- Status updates are persisted.
+- The current status can be retrieved.
+- Relevant lifecycle changes are recorded in history.
+- GitHub workflow status is tracked separately from experiment lifecycle status.
+
+### FR-011 — Queue Ordering
+
+Priority: Must
+
+The Dispatcher shall maintain a consistent ordering of experiments awaiting scheduling.
+
+Acceptance criteria:
+- Every queued experiment has a defined position in the scheduling order.
+- Queue ordering remains consistent across Dispatcher restarts.
+- Scheduling decisions do not silently discard queued experiments.
+- The ordering policy is applied consistently.
+
+The precise priority and fairness policy is a design decision that must be documented separately.
+
+### FR-012 — Queue Position Reporting
+
+Priority: Must
+
+The system shall provide the current queue position of an experiment where the experiment is waiting for scheduling or execution.
+
+Acceptance criteria:
+- Queue position is derived from Dispatcher-owned queue information.
+- The reported position reflects the current queue state.
+- A position is not presented as guaranteed execution time.
+- Queue position is made available through the appropriate GitHub status mechanism.
+
+### FR-013 — Estimated Waiting Time
+
+Priority: Should
+
+The system should provide an estimated waiting time when sufficient information is available.
+
+Acceptance criteria:
+- The estimate is based on available scheduling and execution information.
+- An unavailable or unreliable estimate is not presented as a guaranteed value.
+- The system can indicate that no reliable estimate is currently available.
+- The estimate can be updated as queue and resource conditions change.
+
+The ETA calculation method must be defined separately.
+
+### FR-014 — Lifecycle History
+
+Priority: Must
+
+The Dispatcher shall maintain a history of relevant experiment lifecycle events.
+
+Acceptance criteria:
+- Lifecycle status changes are recorded.
+- Each history entry can be associated with an experiment.
+- Relevant event timestamps are retained.
+- History remains available after a Dispatcher restart.
+- Repeated webhook delivery does not create duplicate history entries for the same processed event.
+
+## 7. Infrastructure Resource Assessment
+
+### FR-015 — Machine Inventory Retrieval
+
+Priority: Must
+
+The Dispatcher shall obtain the research machine inventory and relevant monitor references from UOP.
+
+Acceptance criteria:
+- The Dispatcher can retrieve the configured machine inventory.
+- Each schedulable machine can be associated with its UOP Monitor ID.
+- Each schedulable machine can be associated with its GitHub runner label.
+- Missing or invalid machine mappings are treated as configuration errors.
+- The Dispatcher does not create a separate authoritative machine inventory that conflicts with UOP.
+
+### FR-016 — Telemetry Retrieval
+
+Priority: Must
+
+The Dispatcher shall retrieve infrastructure telemetry from the existing UOP API.
+
+Acceptance criteria:
+- The Dispatcher can request telemetry for configured research machines.
+- The returned information can be associated with the corresponding machine.
+- Telemetry retrieval failures are detected.
+- Missing telemetry is not interpreted as proof that a machine is healthy or available.
+- The Dispatcher does not directly read UOP's PostgreSQL database.
+
+### FR-017 — Resource Eligibility Assessment
+
+Priority: Must
+
+The Dispatcher shall assess machine eligibility using available telemetry and experiment resource requirements.
+
+Acceptance criteria:
+- The assessment considers the resource requirements of the experiment.
+- The assessment uses available machine resource information.
+- Machines that violate configured eligibility constraints are excluded.
+- Missing or stale telemetry is handled according to the configured safety policy.
+- The assessment produces information usable by the scheduling process.
+
+Exact metrics, thresholds, and freshness limits must be specified separately.
+
+### FR-018 — GitHub Runner State Assessment
+
+Priority: Must
+
+The Dispatcher shall consider GitHub runner and workflow/job information when assessing machine availability.
+
+Acceptance criteria:
+- The Dispatcher can retrieve relevant runner and workflow/job facts.
+- Offline or unavailable runners are not treated as immediately executable.
+- Active or pending executions are considered.
+- GitHub runner state is not treated as a complete representation of all machine reservations.
+
+### FR-019 — Reservation Awareness
+
+Priority: Must
+
+The Dispatcher shall consider its own active reservations when assessing machine availability.
+
+Acceptance criteria:
+- Active reservations are retrieved from Dispatcher-owned persistence.
+- Scheduling considers existing allocations.
+- A machine is not allocated inconsistently to multiple experiments.
+- Reservations remain available after a Dispatcher restart.
+
+### FR-020 — Combined Resource Assessment
+
+Priority: Must
+
+The Dispatcher shall combine UOP telemetry, GitHub execution facts, and its own reservations when evaluating machine availability.
+
+Acceptance criteria:
+- UOP information is used to evaluate resource condition.
+- GitHub information is used to evaluate runner and execution state.
+- Dispatcher reservations are included in allocation decisions.
+- Conflicting or incomplete information is handled according to an explicit safety policy.
+- The resulting assessment is available to the Scheduler.
+
+## 8. Scheduling and Machine Reservation
+
+### FR-021 — Automatic Machine Selection
+
+Priority: Must
+
+The Dispatcher shall automatically select an eligible research machine for an experiment.
+
+Acceptance criteria:
+- The Scheduler evaluates available eligible machines.
+- The selection respects experiment resource requirements.
+- The selection considers current machine utilization and reservations.
+- The selection considers relevant GitHub runner state.
+- The selection produces an identifiable scheduling decision.
+
+### FR-022 — Resource-aware Scheduling
+
+Priority: Must
+
+The Scheduler shall aim to maximize effective experiment throughput while protecting machines from resource overload.
+
+Acceptance criteria:
+- The Scheduler does not rely solely on a fixed maximum job count per machine.
+- Resource availability influences machine selection.
+- Existing reservations influence machine selection.
+- Configured resource safety limits are respected.
+- An experiment is not dispatched to a machine that fails mandatory eligibility conditions.
+
+### FR-023 — Scheduling Deferral
+
+Priority: Must
+
+The Dispatcher shall defer scheduling when no eligible machine is available.
+
+Acceptance criteria:
+- The experiment remains represented in Dispatcher-owned queue state.
+- The experiment is not dispatched to an ineligible machine.
+- The system can reevaluate scheduling when resource conditions change.
+- The absence of available resources does not cause silent experiment loss.
+
+### FR-024 — Machine Reservation
+
+Priority: Must
+
+The Dispatcher shall create a persistent machine reservation before dispatching a scheduled experiment.
+
+Acceptance criteria:
+- The reservation identifies the experiment and selected machine.
+- The reservation is persisted.
+- The reservation prevents conflicting scheduling allocations.
+- Reservation creation is protected against concurrent scheduling operations.
+- The reservation can be associated with the corresponding GitHub workflow execution.
+
+### FR-025 — Reservation Release
+
+Priority: Must
+
+The Dispatcher shall release or otherwise resolve machine reservations when the associated experiment no longer requires the allocation.
+
+Acceptance criteria:
+- Successful completion resolves the reservation.
+- Confirmed failure resolves the reservation according to the failure policy.
+- Confirmed cancellation resolves the reservation.
+- An uncertain execution outcome does not automatically cause unsafe reallocation.
+- Reservation state can be reconciled after a Dispatcher restart.
+
+### FR-026 — Scheduling Decision Recording
+
+Priority: Must
+
+The Dispatcher shall persist the outcome of scheduling decisions.
+
+Acceptance criteria:
+- Successful machine selection is recorded.
+- Deferred scheduling is distinguishable from successful scheduling.
+- The selected machine is recorded.
+- The relevant experiment is identified.
+- The decision can be inspected during operational troubleshooting.
+
+## 9. GitHub Workflow Dispatch and Execution
+
+### FR-027 — Child Workflow Dispatch
+
+Priority: Must
+
+The Dispatcher shall start the experiment execution workflow through the GitHub API.
+
+Acceptance criteria:
+- A scheduled experiment produces a workflow dispatch request.
+- The request identifies the appropriate repository and workflow.
+- The request includes the exact commit SHA.
+- The request includes the experiment execution reference.
+- The request includes the selected runner label.
+- Dispatch failure is detected and handled.
+
+### FR-028 — Exact Commit Checkout
+
+Priority: Must
+
+The execution workflow shall check out the exact commit SHA associated with the submitted experiment.
+
+Acceptance criteria:
+- The workflow uses the commit SHA stored in the experiment submission.
+- A later repository push does not change the commit selected for an already submitted experiment.
+- The executed revision can be identified after completion.
+- The execution record retains the commit reference.
+
+### FR-029 — Selected Runner Execution
+
+Priority: Must
+
+The execution workflow shall target the selected self-hosted GitHub runner.
+
+Acceptance criteria:
+- The workflow contains the required runner label.
+- The selected machine mapping is consistent with the scheduling decision.
+- The workflow does not silently execute on an arbitrary GitHub-hosted runner.
+- Runner unavailability is reflected in execution tracking.
+
+### FR-030 — Execution Parameters
+
+Priority: Must
+
+The Dispatcher shall provide the information required by the execution workflow to identify and execute the submitted experiment.
+
+Acceptance criteria:
+- The experiment execution reference is provided.
+- The commit SHA is provided.
+- The required configuration is provided.
+- The selected runner label is provided.
+- Parameters are validated before dispatch.
+
+### FR-031 — Workflow Correlation
+
+Priority: Must
+
+The Dispatcher shall correlate each dispatched experiment with its GitHub workflow execution.
+
+Acceptance criteria:
+- The experiment identifier is retained.
+- The GitHub workflow run identifier is recorded when available.
+- The association survives a Dispatcher restart.
+- Execution events can be matched to the correct experiment.
+- Ambiguous workflow events are not applied to an arbitrary experiment.
+
+### FR-032 — Workflow Dispatch Failure
+
+Priority: Must
+
+The Dispatcher shall handle unsuccessful workflow dispatch requests.
+
+Acceptance criteria:
+- A failed dispatch is detected.
+- The experiment does not remain indefinitely in a state implying successful dispatch.
+- The failure is recorded.
+- The reservation is retained or released according to a safe recovery policy.
+- A retry does not create an uncontrolled duplicate execution.
+
+## 10. Execution Tracking
+
+### FR-033 — GitHub Webhook Reception
+
+Priority: Must
+
+The Dispatcher shall receive GitHub webhook events related to experiment workflow execution.
+
+Acceptance criteria:
+- The Dispatcher exposes a webhook integration endpoint.
+- Relevant event payloads are accepted.
+- The event delivery identifier is retained.
+- Invalid or unsupported events are handled without corrupting experiment state.
+
+### FR-034 — Webhook Signature Verification
+
+Priority: Must
+
+The Dispatcher shall verify GitHub webhook signatures using the configured webhook secret.
+
+Acceptance criteria:
+- Valid HMAC signatures are accepted.
+- Invalid signatures are rejected.
+- The secret is not exposed in logs or responses.
+- Signature validation occurs before event processing.
+
+### FR-035 — Idempotent Webhook Processing
+
+Priority: Must
+
+The Dispatcher shall process webhook deliveries idempotently.
+
+Acceptance criteria:
+- Repeated delivery of the same event does not create duplicate lifecycle changes.
+- Previously processed delivery identifiers can be recognized.
+- Processing results are persisted.
+- Webhook retries do not corrupt experiment-to-workflow correlation.
+
+### FR-036 — Execution Status Tracking
+
+Priority: Must
+
+The Dispatcher shall track experiment execution using GitHub workflow and job information.
+
+Acceptance criteria:
+- The Dispatcher can distinguish a queued workflow from a running workflow.
+- The Dispatcher detects successful completion.
+- The Dispatcher detects failed execution.
+- The Dispatcher updates experiment lifecycle state accordingly.
+- The execution result is associated with the correct experiment.
+
+### FR-037 — Completion Reporting
+
+Priority: Must
+
+The system shall record successful experiment completion.
+
+Acceptance criteria:
+- A confirmed successful workflow completion updates the experiment to `COMPLETED`.
+- The completion event is persisted.
+- The corresponding reservation is resolved.
+- The result is made available through GitHub status information.
+
+### FR-038 — Failure Reporting
+
+Priority: Must
+
+The system shall record experiment execution failures.
+
+Acceptance criteria:
+- A confirmed workflow failure updates the experiment to `FAILED`.
+- Failure information is associated with the experiment.
+- The relevant workflow reference is retained.
+- The reservation is resolved according to the failure policy.
+- Failure information is made available through GitHub status information.
+
+### FR-039 — GitHub Check Run Updates
+
+Priority: Must
+
+The Dispatcher shall update GitHub Check Runs to communicate experiment submission and execution status.
+
+Acceptance criteria:
+- The Check Run identifies the corresponding experiment or commit.
+- The Check Run can communicate the current status.
+- Queue information can be displayed when available.
+- Execution completion and failure are reflected.
+- Updates do not expose credentials or other sensitive configuration.
+
+### FR-040 — Execution Reconciliation
+
+Priority: Must
+
+The Dispatcher shall periodically reconcile its execution state with GitHub.
+
+Acceptance criteria:
+- The Dispatcher can retrieve relevant workflow and job information.
+- Missing webhook events can be recovered through reconciliation.
+- Conflicting states are detected.
+- Reconciliation does not create duplicate lifecycle history.
+- The reconciliation result is persisted.
+
+## 11. Status Reporting
+
+### FR-041 — Researcher Experiment Status
+
+Priority: Must
+
+The system shall allow a Researcher to inspect the status of their submitted experiments through GitHub.
+
+Acceptance criteria:
+- Submission status is visible.
+- Scheduling or queue status is visible.
+- Execution status is visible.
+- Completion or failure is visible.
+- The status is derived from Dispatcher-owned experiment lifecycle information and published through GitHub.
+
+### FR-042 — Queue Information Reporting
+
+Priority: Must
+
+The system shall make relevant queue information available to researchers.
+
+Acceptance criteria:
+- Queue position is reported when applicable.
+- Estimated waiting time is reported only when available.
+- The information is updated when the queue changes.
+- The output does not imply a guaranteed execution start time.
+
+### FR-043 — Administrative Experiment Overview
+
+Priority: Must
+
+The Dispatcher shall provide the Infrastructure Administrator with an overview of all registered experiments.
+
+Acceptance criteria:
+- The administrator can retrieve experiments across all researchers.
+- Current lifecycle statuses are available.
+- Queue information is available.
+- Machine assignment information is available.
+- Workflow correlation information is available where applicable.
+
+### FR-044 — Administrative Queue Inspection
+
+Priority: Must
+
+The Dispatcher shall provide administrative access to the current experiment queue.
+
+Acceptance criteria:
+- The administrator can inspect queued experiments.
+- Queue ordering is visible.
+- Scheduling decisions can be inspected.
+- Current machine reservations can be inspected.
+- The operation does not modify queue state unless an explicit administrative action is requested.
+
+## 12. Cancellation
+
+### FR-045 — Researcher-owned Cancellation
+
+Priority: Must
+
+The system shall allow a Researcher to cancel an experiment they own.
+
+Acceptance criteria:
+- The requester is authenticated.
+- Experiment ownership is verified by the Dispatcher.
+- Cancellation of another researcher's experiment is rejected.
+- The cancellation request is recorded.
+- The cancellation result is communicated through GitHub.
+
+### FR-046 — Administrative Cancellation
+
+Priority: Must
+
+The system shall allow the Infrastructure Administrator to cancel any experiment.
+
+Acceptance criteria:
+- Administrative authorization is verified.
+- The administrator can target any registered experiment.
+- The cancellation request is recorded.
+- The operation result is available for inspection.
+- The operation does not bypass execution safety checks.
+
+### FR-047 — Cancellation Before Scheduling
+
+Priority: Must
+
+The Dispatcher shall support cancellation of experiments that have not yet been assigned a machine.
+
+Acceptance criteria:
+- The experiment is removed from active scheduling consideration.
+- The lifecycle status becomes `CANCELLED` when cancellation is confirmed.
+- No new machine reservation is created for the cancelled experiment.
+- The cancellation is recorded in lifecycle history.
+
+### FR-048 — Cancellation After Scheduling
+
+Priority: Must
+
+The Dispatcher shall support cancellation of experiments that have already been assigned a machine but have not started execution.
+
+Acceptance criteria:
+- The Dispatcher attempts to cancel the corresponding GitHub workflow when one exists.
+- The reservation is resolved only when it is safe to do so.
+- The final cancellation status is based on confirmed execution state.
+- Failed cancellation attempts remain visible to the administrator.
+
+### FR-049 — Cancellation During Execution
+
+Priority: Must
+
+The Dispatcher shall support cancellation requests for running experiments.
+
+Acceptance criteria:
+- The Dispatcher requests cancellation of the corresponding GitHub workflow.
+- The execution workflow receives the cancellation through GitHub Actions mechanisms.
+- The Dispatcher verifies the resulting execution state.
+- The reservation is not released solely because a cancellation request was sent.
+- The experiment is marked `CANCELLED` only when cancellation is confirmed according to the defined policy.
+
+### FR-050 — Cancellation Outcome Tracking
+
+Priority: Must
+
+The Dispatcher shall retain the outcome of every cancellation request.
+
+Acceptance criteria:
+- Accepted requests are recorded.
+- Rejected requests are recorded with a reason where possible.
+- Failed or uncertain cancellation attempts remain distinguishable from confirmed cancellation.
+- The administrator can inspect unresolved cancellation attempts.
+- Duplicate cancellation requests do not cause inconsistent lifecycle state.
+
+The final internal representation of a pending or uncertain cancellation requires a design decision. It must not be confused with a confirmed `CANCELLED` lifecycle status.
+
+## 13. Infrastructure Administration
+
+### FR-051 — Infrastructure Observability Through UOP
+
+Priority: Must
+
+The Infrastructure Administrator shall use the existing UOP platform to inspect infrastructure telemetry.
+
+Acceptance criteria:
+- Research machines are represented in UOP.
+- UOP Agents provide machine observations.
+- The administrator can inspect relevant machine health and utilization information.
+- The Dispatcher does not replace UOP's observability responsibilities.
+
+### FR-052 — Machine Mapping Management
+
+Priority: Must
+
+The system shall maintain the mapping between research machines, UOP Monitor IDs, and GitHub runner labels.
+
+Acceptance criteria:
+- Each schedulable machine has a unique internal machine reference.
+- Each machine maps to the correct UOP Monitor ID.
+- Each machine maps to the correct GitHub runner label.
+- Invalid or missing mappings prevent unsafe scheduling.
+- Mapping changes are controlled administrative configuration changes.
+
+### FR-053 — Administrative Queue and Execution Control
+
+Priority: Must
+
+The Infrastructure Administrator shall have access to Dispatcher operations needed to manage experiment scheduling and execution.
+
+Acceptance criteria:
+- The administrator can inspect queue state.
+- The administrator can inspect machine reservations.
+- The administrator can inspect experiment-to-machine assignments.
+- The administrator can request cancellation.
+- Administrative actions are authorized and recorded.
+
+### FR-054 — Machine Availability and Maintenance
+
+Priority: Should
+
+The system should support a way to prevent scheduling on machines that are temporarily unavailable for maintenance or operational reasons.
+
+Acceptance criteria:
+- A machine can be excluded from scheduling through a defined mechanism.
+- Existing running experiments are not silently terminated by a maintenance exclusion.
+- The exclusion is visible to scheduling decisions.
+- The machine can be returned to scheduling eligibility.
+
+The exact maintenance mechanism and its ownership must be confirmed before implementation.
+
+## 14. Error Handling and Recovery
+
+### FR-055 — Dispatcher Restart Recovery
+
+Priority: Must
+
+The Dispatcher shall recover its persistent operational state after a restart.
+
+Acceptance criteria:
+- Experiment records remain available.
+- Queue state remains available.
+- Lifecycle history remains available.
+- Machine reservations remain available.
+- Workflow correlation records remain available.
+- The Dispatcher can resume execution tracking.
+
+### FR-056 — Interrupted Operation Detection
+
+Priority: Must
+
+The Dispatcher shall detect operations that may have been interrupted by a restart or integration failure.
+
+Acceptance criteria:
+- Incomplete dispatch operations can be identified.
+- Unresolved webhook processing can be identified.
+- Experiments with uncertain execution state can be identified.
+- Reservations associated with uncertain execution state are not released unsafely.
+- Recovery actions are based on persisted state and external reconciliation.
+
+### FR-057 — External Integration Failure Handling
+
+Priority: Must
+
+The Dispatcher shall handle temporary failures of GitHub and UOP integrations.
+
+Acceptance criteria:
+- Integration failures are detected.
+- Temporary failures can be retried according to a defined policy.
+- Failed external requests do not silently corrupt lifecycle state.
+- Missing telemetry does not result in unsafe machine allocation.
+- Unavailable GitHub execution information does not result in an unverified assumption that a job has stopped.
+
+### FR-058 — Safe Reconciliation
+
+Priority: Must
+
+The Dispatcher shall reconcile persisted experiment state with relevant external execution information.
+
+Acceptance criteria:
+- GitHub workflow state can be compared with Dispatcher state.
+- Missing webhook events can be recovered.
+- Uncertain dispatch results can be investigated.
+- Reservations are retained or released according to verified execution state.
+- Reconciliation operations are safe to repeat.
+
+### FR-059 — No Duplicate Execution During Recovery
+
+Priority: Must
+
+The Dispatcher shall prevent uncontrolled duplicate experiment execution during retry and recovery operations.
+
+Acceptance criteria:
+- A previously dispatched workflow is correlated with its experiment.
+- Uncertain dispatch results are checked before retrying.
+- An existing active execution is not treated as a new available scheduling opportunity.
+- Duplicate workflow execution is detected where possible.
+- Recovery does not create a second active reservation for the same logical allocation.
+
+### FR-060 — Operational Failure Visibility
+
+Priority: Must
+
+The Dispatcher shall make relevant operational failures visible to the Infrastructure Administrator.
+
+Acceptance criteria:
+- Submission integration failures can be inspected.
+- Scheduling failures can be inspected.
+- GitHub dispatch failures can be inspected.
+- Webhook processing failures can be inspected.
+- Reconciliation failures can be inspected.
+- Unresolved cancellation requests can be inspected.
+
+## 15. Migration and Operational Transition
+
+### FR-061 — Manual Execution Compatibility
+
+Priority: Must
+
+The system shall support a controlled transition from the existing manual experiment execution process.
+
+Acceptance criteria:
+- The administrator can enable the automated workflow for configured repositories.
+- Manual execution remains possible during the transition.
+- Automated and manual execution are not allowed to start the same logical experiment unintentionally.
+- The transition does not require importing historical ClearML execution records.
+
+### FR-062 — Controlled Rollback
+
+Priority: Must
+
+The system shall support a controlled rollback to manual experiment execution if the automated platform cannot be operated safely.
+
+Acceptance criteria:
+- Automated submission workflows can be disabled.
+- New automated experiment dispatch can be stopped.
+- In-flight experiments can be identified.
+- Existing Dispatcher persistence is preserved for diagnosis and recovery.
+- The administrator can return to the documented manual execution procedure.
+
+### FR-063 — Initial Empty Queue
+
+Priority: Must
+
+The initial deployment shall start without importing historical ClearML queue state.
+
+Acceptance criteria:
+- No historical ClearML queue entries are created automatically.
+- Only new submissions are registered.
+- Historical records are not presented as active experiments.
+- Existing manual execution procedures are documented separately.
+
+## 16. Security-related Functional Requirements
+
+### FR-064 — Role-based Authorization
+
+Priority: Must
+
+The Dispatcher shall enforce authorization for researcher and administrator operations.
+
+Acceptance criteria:
+- Researcher operations are restricted according to ownership.
+- Administrative operations require administrator authorization.
+- Unauthorized cancellation requests are rejected.
+- Authorization is enforced by the Dispatcher, not only by the GitHub workflow.
+
+### FR-065 — Separate Integration Credentials
+
+Priority: Must
+
+The platform shall use separate credentials for distinct integration boundaries.
+
+Required credential categories:
+- GitHub Actions to Dispatcher submission credential.
+- GitHub webhook signature secret.
+- Dispatcher to GitHub API credential.
+- Dispatcher to UOP service credential.
+
+Acceptance criteria:
+- Credentials are not reused across unrelated integration boundaries.
+- Credentials are not stored in experiment metadata.
+- Credentials are not included in Check Run output.
+- Credential permissions are limited to the required integration operations.
+- Credentials can be rotated without changing experiment identity or lifecycle state.
+
+### FR-066 — Sensitive Data Protection
+
+Priority: Must
+
+The system shall protect credentials and sensitive integration data.
+
+Acceptance criteria:
+- Secrets are not written to ordinary application logs.
+- Authentication failures do not disclose credential values.
+- Integration responses do not expose secret configuration.
+- Administrative operations are protected by authorization.
+- Credentials are provided through controlled runtime configuration.
+
+## 17. Requirement Traceability
+
+Each functional requirement should be linked to relevant design and verification artifacts.
+
+Use the following mapping:
+
+| Requirement Area | Related Models |
+|---|---|
+| Experiment submission | BPMN Submission Process, DFD-02, Sequence Diagrams |
+| Queue and lifecycle | DFD-03, State Machine, Class Diagrams |
+| Resource assessment | DFD-04, Activity Diagrams, Sequence Diagrams |
+| Scheduling and reservation | DFD-05, Scheduling Activity Diagram, Class Diagrams |
+| Dispatch and execution | BPMN Dispatch Process, DFD-06, Sequence Diagrams |
+| Execution tracking | DFD-06, State Machine, Sequence Diagrams |
+| Status and administration | DFD-07, Use Case Diagram |
+| Cancellation | BPMN Cancellation Process, State Machine, Sequence Diagrams |
+| Recovery | BPMN Restart and Reconciliation Process, Activity Diagrams |
+| Security | Security Architecture View, Use Case Diagram |
+| Migration | BPMN Migration/Transition Process, Deployment View |
+
+Requirement identifiers must remain stable when diagrams or implementation details change.
+
+If a requirement is split or replaced, update the traceability mapping rather than silently reusing its identifier.
+
+## 18. Acceptance and Verification Strategy
+
+Functional requirements should be verified through a combination of:
+
+### 18.1 Unit Tests
+
+Verify:
+- Metadata validation.
+- Authentication and authorization decisions.
+- Queue ordering.
+- Lifecycle status updates.
+- Scheduling eligibility.
+- Reservation consistency.
+- Idempotency rules.
+- Cancellation policy decisions.
+
+### 18.2 Integration Tests
+
+Verify:
+- GitHub Actions submission to Dispatcher.
+- Dispatcher interaction with UOP.
+- GitHub API workflow dispatch.
+- Webhook signature verification.
+- Webhook event processing.
+- GitHub Check Run updates.
+- SQLite persistence and recovery.
+
+### 18.3 End-to-End Tests
+
+Verify:
+- A repository push results in experiment registration.
+- The experiment is queued and scheduled.
+- A machine is reserved.
+- The child workflow runs on the selected self-hosted runner.
+- The exact commit is executed.
+- Execution status is reported.
+- The reservation is resolved after confirmed completion.
+
+### 18.4 Failure Tests
+
+Verify:
+- Invalid submission credentials.
+- Invalid experiment metadata.
+- No eligible machine.
+- UOP unavailable.
+- GitHub API unavailable.
+- Failed workflow dispatch.
+- Duplicate webhook delivery.
+- Missing webhook event recovered by reconciliation.
+- Dispatcher restart during an active experiment.
+- Cancellation during queueing and execution.
+- Uncertain execution state without unsafe reservation release.
+
+## 19. Open Functional Decisions
+
+The following decisions must be finalized before the corresponding requirements can be considered fully specified:
+
+1. Exact experiment metadata schema.
+2. Submission idempotency key and duplicate-submission policy.
+3. Queue priority and fairness policy.
+4. Resource metrics used by scheduling.
+5. Resource eligibility thresholds.
+6. Telemetry freshness requirements.
+7. Scheduling optimization and machine ranking method.
+8. Reservation expiration and recovery behavior.
+9. ETA calculation method.
+10. GitHub webhook event types.
+11. Polling and reconciliation intervals.
+12. Cancellation semantics for each lifecycle status.
+13. Machine maintenance and exclusion mechanism.
+14. Exact authentication model for researcher identity and administrator operations.
+15. GitHub Check Run presentation and update frequency.
+
+These decisions must be documented before implementing dependent functionality.
+
+## 20. Final Requirement Baseline
+
+The initial functional baseline consists of 66 requirements:
+
+- FR-001 to FR-008: Experiment Submission.
+- FR-009 to FR-014: Queue and Lifecycle Management.
+- FR-015 to FR-020: Infrastructure Resource Assessment.
+- FR-021 to FR-026: Scheduling and Machine Reservation.
+- FR-027 to FR-032: GitHub Workflow Dispatch and Execution.
+- FR-033 to FR-040: Execution Tracking.
+- FR-041 to FR-044: Status Reporting.
+- FR-045 to FR-050: Cancellation.
+- FR-051 to FR-054: Infrastructure Administration.
+- FR-055 to FR-060: Error Handling and Recovery.
+- FR-061 to FR-063: Migration and Operational Transition.
+- FR-064 to FR-066: Security-related Functional Requirements.
+
+This document defines the functional scope of the initial platform. It does not prescribe every implementation class, API endpoint, database table, or scheduling algorithm.
+
+The implementation must satisfy the mandatory requirements while preserving the agreed ownership boundaries between Dispatcher, GitHub, and UOP.

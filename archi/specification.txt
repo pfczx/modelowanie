@@ -84,10 +84,6 @@ infrastructure administration. - Is also the person responsible for
 team-level administration in this solution. - Uses UOP and
 administrative capabilities of the Dispatcher where required.
 
-Business Role: Infrastructure Operator - Is assigned to the
-Infrastructure Administrator. - Represents the operational
-responsibility for managing the compute pool and its availability.
-
 Do not model a separate team administrator as a different person or
 actor unless a later decision explicitly requires it.
 
@@ -422,8 +418,7 @@ shown as external context where necessary.
 
 Required elements: - Research Team stakeholder. - Infrastructure
 Administration stakeholder. - Researcher business actor. -
-Infrastructure Administrator business actor. - Infrastructure Operator
-business role. - Automated Experiment Scheduling goal. - Infrastructure
+Infrastructure Administrator business actor. - Automated Experiment Scheduling goal. - Infrastructure
 Observability goal. - Efficient Shared Resource Utilization goal. -
 Reduced Experiment Waiting Time goal. - Infrastructure Health Visibility
 goal. - GitHub as the existing researcher interaction platform, if
@@ -435,8 +430,7 @@ Required relationships: - Researcher is associated with / realizes the
 Research Team’s participation in the process, using an appropriate
 actor-stakeholder relationship. - Infrastructure Administrator is
 associated with the Infrastructure Administration stakeholder. -
-Infrastructure Operator role is assigned to Infrastructure
-Administrator. - Research Team stakeholder is associated with
+Research Team stakeholder is associated with
 scheduling, fairness, waiting-time, and experiment-result concerns. -
 Infrastructure Administration stakeholder is associated with
 observability and infrastructure-control concerns. - Automated
@@ -1250,8 +1244,8 @@ responsibilities are supported by the Dispatcher and UOP.
 Primary question: Who is responsible for operating the system, and which
 application supports each responsibility?
 
-Required actors/roles: - Infrastructure Administrator. - Infrastructure
-Operator role. - Researcher. - Research Team.
+Required actors/roles: - Infrastructure Administrator. - Researcher. -
+Research Team.
 
 Required application elements: - UOP. - Dispatcher Administration API. -
 Dispatcher Queue Management. - Dispatcher Scheduler. - GitHub. - GitHub
@@ -1278,8 +1272,7 @@ scheduling. - Does not replace UOP’s observability interface.
 GitHub: - Provides researcher-facing workflow and check status. - Sends
 notifications. - Does not own Dispatcher queue state.
 
-Required relationships: - Infrastructure Administrator is assigned the
-Infrastructure Operator role. - Administrator uses UOP for monitoring. -
+Required relationships: - Administrator uses UOP for monitoring. -
 Administrator uses Dispatcher Administration API for permitted
 administrative actions. - Researcher uses GitHub to submit and track
 work. - Researcher may initiate cancellation of their own experiment
@@ -1294,8 +1287,7 @@ administration. - Do not imply that UOP is the experiment administration
 interface. - Do not invent a full web-based admin console.
 
 Acceptance checks: - Administrator is one actor with both infrastructure
-and team-level responsibility. - Infrastructure Operator is a role, not
-an additional person. - Researcher interacts primarily with GitHub. -
+and team-level responsibility. - Researcher interacts primarily with GitHub. -
 UOP is used for observability. - Dispatcher Administration API is the
 administrative integration point.
 
@@ -1358,7 +1350,7 @@ Primary question: How does the complete operating model work as one
 coherent system?
 
 Required elements: - Research Team. - Researcher. - Infrastructure
-Administrator / Infrastructure Operator. - GitHub. - Dispatcher. -
+Administrator. - GitHub. - Dispatcher. -
 UOP. - Dispatcher SQLite. - UOP PostgreSQL. - Management Host. -
 Research Machine Pool. - Self-hosted GitHub Runners. - UOP Agents. -
 Automated Experiment Scheduling goal. - Infrastructure Observability

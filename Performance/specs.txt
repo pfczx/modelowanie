@@ -1,0 +1,509 @@
+# Performance Requirements Specification
+
+## 1. Purpose
+
+This document defines the performance, capacity, responsiveness, and resource-efficiency requirements of the Experiment Scheduling Platform.
+
+The platform is intended for a research group consisting of approximately several dozen or fewer users sharing a pool of research machines.
+
+The primary performance objective is to maximize effective experiment throughput while protecting machines from resource overload.
+
+The system must not impose arbitrary fixed job-count limits when resource-aware scheduling can make a better decision.
+
+## 2. Performance Objectives
+
+The platform shall:
+
+- Register experiment submissions promptly.
+- Keep scheduling decisions responsive.
+- Avoid unnecessary idle time on eligible research machines.
+- Prevent scheduling decisions that overload machine resources.
+- Minimize unnecessary polling and API traffic.
+- Keep the Dispatcher lightweight.
+- Provide useful queue information.
+- Recover from temporary integration failures without losing experiment state.
+
+Performance must be evaluated across the entire scheduling process, not only the execution time of the Dispatcher application.
+
+## 3. Workload Assumptions
+
+The initial design assumes:
+
+- A research group of approximately 10–20 users.
+- A shared pool of research machines.
+- A relatively small number of simultaneous experiment submissions under normal conditions.
+- Experiments that may run for minutes, hours, or longer.
+- Heterogeneous machine resources.
+- Variable CPU, RAM, GPU, and storage requirements.
+- GitHub Actions as the execution coordination mechanism.
+- UOP as the source of infrastructure telemetry.
+
+These values are planning assumptions, not guaranteed maximum capacities.
+
+The actual machine count, experiment arrival rate, and execution-duration distribution must be measured during deployment.
+
+## 4. Response-Time Requirements
+
+### PR-001 — Submission Response Time
+
+Priority: Must
+
+The Dispatcher should normally acknowledge a valid submission within 2 seconds under normal operating conditions, excluding network delays and external service failures.
+
+Acceptance criteria:
+- The submission is validated and persisted before acknowledgement.
+- The normal response time is measured from request reception to response completion.
+- Slow external operations are not unnecessarily included in the submission path.
+
+### PR-002 — Submission Workflow Duration
+
+Priority: Should
+
+The GitHub Actions `decide` job should remain short and should not perform resource scheduling itself.
+
+Acceptance criteria:
+- The job collects metadata and submits it to Dispatcher.
+- It does not wait for experiment execution.
+- It does not perform extensive machine selection or long-running telemetry collection.
+
+### PR-003 — Scheduling Decision Latency
+
+Priority: Must
+
+The Dispatcher should normally produce a scheduling decision within 5 seconds after obtaining the required resource information.
+
+Acceptance criteria:
+- The measurement includes candidate evaluation and reservation creation.
+- The measurement excludes external delays in retrieving telemetry and GitHub information.
+- The decision is based on a consistent resource assessment snapshot.
+
+### PR-004 — Status Query Response
+
+Priority: Should
+
+Administrative status and queue queries should normally complete within 2 seconds under expected workload.
+
+Acceptance criteria:
+- Queries do not require scanning unrelated external GitHub or UOP data.
+- Dispatcher-owned state is used for ordinary status retrieval.
+- Expensive reconciliation is not performed synchronously for every status query.
+
+### PR-005 — Cancellation Request Response
+
+Priority: Should
+
+The Dispatcher should acknowledge a valid cancellation request within 2 seconds under normal conditions.
+
+Acceptance criteria:
+- The request is authenticated and authorized.
+- The cancellation request is recorded.
+- The response distinguishes request acceptance from confirmed cancellation.
+- External workflow cancellation may complete asynchronously.
+
+## 5. Scheduling Performance
+
+### PR-006 — Resource-aware Scheduling
+
+Priority: Must
+
+The Scheduler shall evaluate resource availability rather than rely solely on a fixed maximum number of experiments per machine.
+
+Acceptance criteria:
+- CPU, memory, GPU, or other relevant resource information is considered when available and required.
+- Existing reservations are included.
+- Machine eligibility rules are applied consistently.
+- The scheduling policy protects infrastructure against configured overload conditions.
+
+### PR-007 — Effective Throughput
+
+Priority: Must
+
+The scheduling policy shall aim to maximize effective experiment throughput without violating resource safety constraints.
+
+Acceptance criteria:
+- Eligible machines are not unnecessarily excluded.
+- Resource requirements influence machine selection.
+- Scheduling decisions can be inspected.
+- Performance can be evaluated using completed experiments and machine utilization.
+
+### PR-008 — Scheduling Evaluation Frequency
+
+Priority: Should
+
+The Dispatcher should reevaluate waiting experiments when relevant scheduling conditions change.
+
+Possible triggers:
+- Experiment submission.
+- Reservation release.
+- Workflow completion.
+- Machine availability change.
+- Periodic scheduling cycle.
+
+The exact trigger and polling design must avoid excessive API traffic.
+
+### PR-009 — Concurrent Scheduling Safety
+
+Priority: Must
+
+Concurrent scheduling operations shall not create conflicting machine reservations.
+
+Acceptance criteria:
+- Reservation creation is protected by database transactions and appropriate consistency controls.
+- Two concurrent scheduling operations cannot both claim an incompatible allocation.
+- The reservation is persisted before workflow dispatch.
+- Failed scheduling operations do not leave inconsistent allocations.
+
+## 6. Telemetry and External API Performance
+
+### PR-010 — Telemetry Freshness
+
+Priority: Must
+
+The Scheduler shall evaluate the age of telemetry before using it for machine allocation.
+
+Acceptance criteria:
+- Observation timestamps are available.
+- Stale data is detectable.
+- The freshness threshold is configurable or otherwise explicitly documented.
+- Missing telemetry is not interpreted as zero utilization.
+
+The initial telemetry freshness threshold is a design decision requiring measurement and validation.
+
+### PR-011 — Telemetry Retrieval Efficiency
+
+Priority: Should
+
+The Dispatcher should retrieve only the telemetry needed for scheduling decisions.
+
+Acceptance criteria:
+- Queries are limited to relevant research machines.
+- Unnecessary repeated queries are avoided.
+- Reuse of recent snapshots is permitted when freshness requirements are satisfied.
+- The Dispatcher does not copy the full UOP observation database.
+
+### PR-012 — GitHub API Efficiency
+
+Priority: Must
+
+The Dispatcher shall use GitHub API calls efficiently.
+
+Acceptance criteria:
+- Queries are scoped to relevant repositories and workflow runs.
+- Pagination is supported.
+- Rate-limit information is handled.
+- Polling intervals are configurable.
+- Webhook events reduce unnecessary polling where possible.
+
+### PR-013 — External API Timeout
+
+Priority: Must
+
+External API operations shall use explicit timeouts.
+
+Acceptance criteria:
+- UOP requests cannot block indefinitely.
+- GitHub requests cannot block indefinitely.
+- Timeout failures are distinguishable from successful empty responses.
+- Timeouts do not silently result in unsafe scheduling decisions.
+
+### PR-014 — Retry Efficiency
+
+Priority: Must
+
+Retries shall use bounded policies.
+
+Acceptance criteria:
+- Transient failures may be retried.
+- Permanent validation failures are not repeatedly retried.
+- Repeated API failures do not produce uncontrolled request volume.
+- Retry operations preserve idempotency.
+
+## 7. Dispatcher Resource Consumption
+
+### PR-015 — Lightweight Application
+
+Priority: Must
+
+The Dispatcher shall remain a lightweight application suitable for deployment on the management host.
+
+Acceptance criteria:
+- The Dispatcher does not execute experiment workloads.
+- It does not require GPU resources.
+- It does not introduce a separate distributed queue infrastructure.
+- It does not run a local Python experiment executor.
+- Resource consumption can be monitored independently from UOP.
+
+### PR-016 — Management Host Protection
+
+Priority: Must
+
+The management host shall be protected against resource exhaustion caused by experiment workloads.
+
+Acceptance criteria:
+- Experiment workloads are executed through the designated runner.
+- The Dispatcher does not compete directly with experiment execution for uncontrolled resources.
+- Docker, systemd, or cgroup resource limits may be used where appropriate.
+- Resource protection applies to the management host even though it also acts as a research machine.
+
+### PR-017 — Database Efficiency
+
+Priority: Must
+
+Dispatcher SQLite operations shall remain efficient under the expected workload.
+
+Acceptance criteria:
+- Relevant query patterns are indexed.
+- Queue queries do not require unnecessary full-table processing.
+- Transactions remain short.
+- Concurrent reads and writes are handled safely.
+- Database growth is monitored.
+
+### PR-018 — Persistence Growth
+
+Priority: Should
+
+The system should provide a defined retention and maintenance strategy for historical experiment records.
+
+Acceptance criteria:
+- Lifecycle history growth can be monitored.
+- Old records can be archived or retained according to an explicit policy.
+- Active experiments and reservations are not removed by routine retention.
+- No automatic destructive cleanup is performed without a defined retention policy.
+
+## 8. Queue and User-facing Performance
+
+### PR-019 — Queue Position Freshness
+
+Priority: Should
+
+Reported queue positions should reflect recent Dispatcher state.
+
+Acceptance criteria:
+- Queue position is derived from the current queue.
+- Position is updated after relevant queue changes.
+- A stale position is not presented as guaranteed.
+
+### PR-020 — ETA Quality
+
+Priority: Could
+
+The system may provide estimated waiting time when enough historical or current execution information is available.
+
+Acceptance criteria:
+- ETA is explicitly approximate.
+- Insufficient information may result in no ETA.
+- The method can be evaluated against observed waiting times.
+- ETA does not influence safety-critical scheduling decisions unless explicitly designed to do so.
+
+## 9. Reliability and Recovery Performance
+
+### PR-021 — Restart Recovery Time
+
+Priority: Should
+
+The Dispatcher should restore its persistent operational state within 30 seconds after a normal restart under expected data volume.
+
+Acceptance criteria:
+- SQLite state is available.
+- Experiment records and reservations are loaded or accessible.
+- Recovery checks identify unresolved operations.
+- Scheduling does not resume unsafely before necessary reconciliation.
+
+### PR-022 — Webhook Processing
+
+Priority: Must
+
+Valid webhook deliveries should be acknowledged promptly, with detailed processing performed without unnecessary delay.
+
+Acceptance criteria:
+- Signature verification occurs before acceptance.
+- Delivery identity is persisted.
+- Duplicate deliveries are recognized.
+- Processing failures remain recoverable.
+- Webhook handling does not depend on long-running synchronous operations.
+
+### PR-023 — Reconciliation Duration
+
+Priority: Should
+
+Reconciliation should complete within a configurable operational window for the expected number of active experiments.
+
+Acceptance criteria:
+- Only relevant workflow runs are queried.
+- Reconciliation does not overload GitHub API limits.
+- Unresolved operations are identifiable.
+- Repeated reconciliation is safe.
+
+## 10. Scalability
+
+### PR-024 — Expected Group Scale
+
+Priority: Must
+
+The initial implementation shall support the expected research group workload without requiring distributed deployment.
+
+Acceptance criteria:
+- The application supports the expected user count.
+- Queue operations remain responsive.
+- SQLite remains sufficient for the initial workload.
+- The design does not require Redis, RabbitMQ, or Kubernetes.
+
+### PR-025 — Machine Pool Growth
+
+Priority: Should
+
+The system should support adding research machines through configuration and mapping updates.
+
+Acceptance criteria:
+- New machines can be associated with UOP Monitor IDs.
+- New machines can be associated with GitHub runner labels.
+- Scheduling can include the new machines after validation.
+- Existing experiment records remain valid.
+
+### PR-026 — Experiment Duration Independence
+
+Priority: Must
+
+Long-running experiments shall not block Dispatcher request handling or scheduling operations.
+
+Acceptance criteria:
+- The Dispatcher does not hold a request open for the duration of an experiment.
+- Execution tracking is asynchronous.
+- Long-running jobs remain represented through persistent state and GitHub execution information.
+
+## 11. Performance Measurement
+
+The following measurements should be collected during testing and operation:
+
+| Metric | Purpose |
+|---|---|
+| Submission response time | Measure registration responsiveness |
+| Scheduling decision latency | Measure scheduler processing efficiency |
+| Queue waiting time | Evaluate scheduling effectiveness |
+| Experiment execution duration | Understand workload behavior |
+| Machine CPU utilization | Evaluate resource pressure |
+| Machine memory utilization | Evaluate resource pressure |
+| GPU utilization, where available | Evaluate accelerator usage |
+| Machine idle time | Identify unused capacity |
+| Dispatcher CPU and memory | Monitor management overhead |
+| UOP API response time | Monitor telemetry integration |
+| GitHub API response time | Monitor workflow integration |
+| Webhook processing delay | Monitor execution tracking |
+| Reconciliation duration | Monitor recovery overhead |
+| Reservation conflicts | Detect scheduling correctness issues |
+
+Performance metrics must be collected without creating a second observability platform. Use the existing UOP where appropriate and Dispatcher operational metrics where necessary.
+
+## 12. Performance Test Scenarios
+
+### PT-01 — Normal Submission Load
+
+Submit several experiments in succession.
+
+Verify:
+- Submission response time.
+- Correct experiment registration.
+- No duplicate records.
+- Stable queue behavior.
+
+### PT-02 — Concurrent Submission
+
+Submit multiple experiments simultaneously.
+
+Verify:
+- Correct persistence.
+- No lost submissions.
+- Consistent queue ordering.
+- No duplicate experiment identities.
+
+### PT-03 — Concurrent Scheduling
+
+Trigger scheduling while multiple experiments are waiting.
+
+Verify:
+- Reservation consistency.
+- No conflicting allocations.
+- Acceptable scheduling latency.
+
+### PT-04 — Resource-constrained Machine Pool
+
+Make only a subset of machines eligible.
+
+Verify:
+- Ineligible machines are excluded.
+- Experiments remain queued when required.
+- Eligible machines are utilized.
+- No unsafe overload occurs.
+
+### PT-05 — External API Degradation
+
+Simulate slow or unavailable UOP and GitHub APIs.
+
+Verify:
+- Timeouts are enforced.
+- Retries are bounded.
+- Scheduling remains safe.
+- State remains recoverable.
+
+### PT-06 — Long-running Experiments
+
+Run experiments with long execution durations.
+
+Verify:
+- Dispatcher remains responsive.
+- Status updates continue.
+- Queue management remains operational.
+- Reservations remain active while execution is unresolved.
+
+### PT-07 — Dispatcher Restart
+
+Restart Dispatcher while experiments are active.
+
+Verify:
+- Persistent state is retained.
+- Existing reservations are recovered.
+- Active workflows are reconciled.
+- No duplicate execution is created.
+
+## 13. Initial Performance Targets
+
+| Requirement | Initial Target |
+|---|---|
+| Submission response | Normally ≤ 2 seconds |
+| Scheduling decision processing | Normally ≤ 5 seconds, excluding external retrieval |
+| Administrative status query | Normally ≤ 2 seconds |
+| Cancellation acknowledgement | Normally ≤ 2 seconds |
+| Normal Dispatcher recovery | Target ≤ 30 seconds |
+| Execution duration | Not limited by Dispatcher |
+| Queue capacity | Determined by persistent storage and operational policy |
+| Machine concurrency | Determined by resource eligibility, not arbitrary fixed count |
+
+These are initial engineering targets, not measured guarantees.
+
+They must be validated through representative workloads and adjusted based on actual infrastructure.
+
+## 14. Exclusions
+
+Do not introduce:
+- Redis solely for performance.
+- RabbitMQ solely for asynchronous processing.
+- Kubernetes for scaling.
+- A second scheduler.
+- A local experiment executor.
+- A separate observability platform.
+
+The initial architecture should remain proportionate to the expected group size and workload.
+
+## 15. Final Performance Baseline
+
+The platform is considered operationally acceptable when:
+
+- Submissions are acknowledged promptly.
+- Scheduling decisions are responsive.
+- Resource constraints are respected.
+- Research machines are utilized efficiently.
+- The Dispatcher remains lightweight.
+- External API usage remains controlled.
+- Long-running experiments do not block platform operations.
+- Persistent state survives restarts.
+- Recovery does not cause duplicate experiment execution.
