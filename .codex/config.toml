@@ -1,0 +1,14 @@
+[mcp_servers.archi]
+command = "python"
+args = ["tools/archi_connector/server.py"]
+cwd = "."
+required = false
+startup_timeout_sec = 10
+tool_timeout_sec = 60
+default_tools_approval_mode = "auto"
+
+[mcp_servers.archi.tools.archi_update_element]
+approval_mode = "prompt"
+
+[mcp_servers.archi.tools.archi_open_model]
+approval_mode = "prompt"
