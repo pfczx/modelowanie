@@ -12,7 +12,7 @@
       <documentation>Business service representing the automated submission, scheduling, reservation, and execution of experiments. Realized by the Dispatcher Application and serves the Researcher. Contributes to the goal of automating experiment scheduling and execution.</documentation>
     </element>
     <element xsi:type="archimate:BusinessService" name="Experiment Status Observability - GitHub Actions" id="id-el-bsvc-status">
-      <documentation>Business service that provides experiment/execution status observability through GitHub Actions workflow/job status and GitHub Checks. Realized by GitHub Actions. Serves both the Researcher and the Infrastructure Administrator.</documentation>
+      <documentation>Business service that provides experiment and execution status observability through standard GitHub Actions workflow/job status and logs. Realized by GitHub Actions. Serves both the Researcher and the Infrastructure Administrator.</documentation>
     </element>
     <element xsi:type="archimate:BusinessService" name="Infrastructure Resources Overview - UOP Dashboard" id="id-el-bsvc-observability">
       <documentation>Business service that provides infrastructure resource and health visibility through the existing UOP dashboards. Realized by the UOP Monitoring Platform and serves the Infrastructure Administrator. Contributes to the infrastructure observability goal.</documentation>
@@ -38,10 +38,10 @@
       <documentation>Component of the Dispatcher that calls the UOP Telemetry API using dedicated service credentials to retrieve machine telemetry and monitor information, and maps configured Machine IDs to UOP Monitor IDs. Provides telemetry to the Scheduler.</documentation>
     </element>
     <element xsi:type="archimate:ApplicationComponent" name="GitHub Integration" id="id-el-comp-ghint">
-      <documentation>Component of the Dispatcher that calls the GitHub API to dispatch child workflows and retrieve runner/workflow/job information. Handles GitHub webhook authentication. Uses the Dispatcher GitHub API credential. Receives GitHub workflow events and triggers GitHub Actions.</documentation>
+      <documentation>Component of the Dispatcher that uses the GitHub API to dispatch and cancel execution workflows and to retrieve runner, workflow-run and job information. Uses the Dispatcher GitHub API credential. All GitHub integration is API-based.</documentation>
     </element>
     <element xsi:type="archimate:ApplicationComponent" name="Execution Tracking" id="id-el-comp-exec">
-      <documentation>Component of the Dispatcher that receives and interprets GitHub workflow events, supports polling/reconciliation when webhooks are missed, and updates Queue Management with execution state changes. Coordinates safe recovery and consistency checks. Does not maintain an independent authoritative status store.</documentation>
+      <documentation>Component of the Dispatcher that periodically queries GitHub workflow-run and job state through GitHub Integration, reconciles those facts with Dispatcher state and updates Queue Management. Coordinates safe recovery and consistency checks. Does not maintain an independent authoritative status store.</documentation>
     </element>
     <element xsi:type="archimate:ApplicationComponent" name="Administration API" id="id-el-comp-adminapi">
       <documentation>Component of the Dispatcher that exposes administrative operations for infrastructure/experiment administration in the agreed scope, allowing authorized cancellation and operational management. </documentation>

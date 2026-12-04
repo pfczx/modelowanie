@@ -1,5 +1,7 @@
 # Use Case and Textual Analysis Specification
 
+> IMPORTANT: `../ARCHITECTURE_DECISIONS.md` supersedes all webhook and GitHub Check Run requirements in this document.
+
 ## 1. Purpose
 
 This document defines the Use Case Diagram and textual Use Case specifications for the Experiment Scheduling Platform.

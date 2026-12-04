@@ -35,7 +35,7 @@
   <path d="M1390 195H1470V350H1510" class="edge"/><text x="1465" y="332" class="lab">Current status</text>
   <path d="M1390 435H1510" class="edge"/><text x="1450" y="418" class="lab">Queue position + ETA</text>
   <path d="M1390 680H1470V450H1600" class="edge"/><text x="1480" y="470" class="lab">Cancellation outcome</text>
-  <path d="M1660 320V95H175V150" class="teal"/><text x="900" y="86" class="lab">Status, queue result or cancellation outcome via GitHub Checks / workflow</text>
+  <path d="M1660 320V95H175V150" class="teal"/><text x="900" y="86" class="lab">Status or cancellation outcome through GitHub Actions workflow/job status</text>
   <path d="M1810 410H1840V955H330V820H300" class="teal"/><text x="1040" y="945" class="lab">Administrative operation result</text>
   <text x="50" y="1005" class="note">Authorization: a researcher may inspect and cancel only owned experiments; an infrastructure administrator may operate on any experiment.</text>
   <text x="50" y="1024" class="note">Cancellation completes only after lifecycle update and GitHub workflow confirmation.</text>

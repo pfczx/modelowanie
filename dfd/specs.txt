@@ -1,5 +1,7 @@
 # Data Flow Diagrams Specification
 
+> IMPORTANT: `../ARCHITECTURE_DECISIONS.md` supersedes all webhook and GitHub Check Run requirements in this document.
+
 ## 1. Purpose
 
 This document defines the Data Flow Diagram (DFD) models for the Experiment Scheduling Platform.

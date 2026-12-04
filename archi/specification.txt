@@ -1,3 +1,5 @@
+IMPORTANT: ../ARCHITECTURE_DECISIONS.md supersedes all webhook and GitHub Check Run requirements in this document.
+
 ARCHIMATE VIEW DESIGN SPECIFICATION Experiment Scheduling and
 Infrastructure Observability Platform Version: 1.0 Purpose:
 Authoritative textual specification for constructing and reviewing the

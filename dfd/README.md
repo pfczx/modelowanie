@@ -33,9 +33,9 @@ This directory contains Gane–Sarson Data Flow Diagrams for the target Experime
 - UOP owns infrastructure telemetry and `D2 UOP Data Store`.
 - GitHub owns repository/workflow data and `D3 GitHub Repository and Workflow Data`.
 - D2 and D3 are reference-only stores. Dispatcher accesses them through external APIs, never by direct database access.
-- Submission POST and GitHub webhook delivery are separate flows.
+- Submission is a direct POST from the submission workflow; execution state is queried through the GitHub API.
 - Normal experiment execution has no direct Dispatcher-to-machine command channel; execution is delivered by GitHub Actions.
-- Researcher-facing status is delivered through GitHub rather than a new dashboard.
+- Researcher-facing status is available through standard GitHub Actions workflow/job status and logs rather than a new dashboard or custom status publishing.
 
 ## Explicitly unresolved details
 

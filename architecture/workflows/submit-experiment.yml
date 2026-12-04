@@ -1,0 +1,49 @@
+name: Submit Experiment
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    name: Submit experiment
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Submit experiment to Dispatcher
+        id: submission
+        env:
+          DISPATCHER_URL: ${{ vars.DISPATCHER_URL }}
+          SUBMISSION_TOKEN: ${{ secrets.DISPATCHER_SUBMISSION_TOKEN }}
+          RESEARCHER: ${{ github.actor }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          response=$(curl --fail-with-body --silent --show-error \
+            --request POST "$DISPATCHER_URL/api/experiments" \
+            --header "Authorization: Bearer $SUBMISSION_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data "$(jq -n \
+              --arg researcher "$RESEARCHER" \
+              --arg repository "$REPOSITORY" \
+              --arg commit_sha "$COMMIT_SHA" \
+              '{
+                researcher: $researcher,
+                repository: $repository,
+                commit_sha: $commit_sha,
+                experiment_path: "experiments/example",
+                script_path: "experiments/example/run.py"
+              }')")
+
+          experiment_id=$(echo "$response" | jq -r '.experiment_id')
+
+          if [ -z "$experiment_id" ] || [ "$experiment_id" = "null" ]; then
+            echo "Dispatcher did not return experiment_id"
+            exit 1
+          fi
+
+          echo "Experiment accepted: $experiment_id"

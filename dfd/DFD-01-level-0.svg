@@ -59,9 +59,9 @@
 
   <!-- GitHub boundary flows -->
   <path class="flow external" d="M1920 155H1710V95H570V130"/><rect class="label-bg" x="1025" y="82" width="250" height="25" rx="3"/><text class="label" x="1150" y="99">Submission metadata and authentication</text>
-  <path class="flow external" d="M720 180H1745V195H1920"/><rect class="label-bg" x="1110" y="166" width="220" height="25" rx="3"/><text class="label" x="1220" y="183">Submission result and Check data</text>
-  <path class="flow external" d="M1810 390H1860V205H1920"/><rect class="label-bg" x="1748" y="272" width="180" height="42" rx="3"/><text class="label" x="1838" y="289">Dispatch, queries, Checks</text><text class="label" x="1838" y="307">and cancellation</text>
-  <path class="flow external" d="M1920 220H1835V460H1810"/><rect class="label-bg" x="1750" y="325" width="170" height="42" rx="3"/><text class="label" x="1835" y="342">Webhooks and workflow, job</text><text class="label" x="1835" y="360">and runner facts</text>
+  <path class="flow external" d="M720 180H1745V195H1920"/><rect class="label-bg" x="1110" y="166" width="220" height="25" rx="3"/><text class="label" x="1220" y="183">Submission acceptance result</text>
+  <path class="flow external" d="M1810 390H1860V205H1920"/><rect class="label-bg" x="1748" y="272" width="180" height="42" rx="3"/><text class="label" x="1838" y="289">Dispatch, state queries</text><text class="label" x="1838" y="307">and cancellation</text>
+  <path class="flow external" d="M1920 220H1835V460H1810"/><rect class="label-bg" x="1735" y="325" width="185" height="42" rx="3"/><text class="label" x="1827" y="342">Workflow-run, job and runner</text><text class="label" x="1827" y="360">facts via GitHub API</text>
 
   <!-- UOP boundary flows -->
   <path class="flow external" d="M1450 630H1815V675H1920"/><rect class="label-bg" x="1585" y="615" width="190" height="25" rx="3"/><text class="label" x="1680" y="632">Telemetry queries and filters</text>

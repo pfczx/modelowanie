@@ -1,4 +1,5 @@
 # ACTIVITY DIAGRAMS SPECIFICATION
+> IMPORTANT: `../ARCHITECTURE_DECISIONS.md` supersedes all webhook and GitHub Check Run requirements in this document.
 ## Experiment Scheduling Platform
 
 **Document:** Activity Diagrams Modeling Specification  

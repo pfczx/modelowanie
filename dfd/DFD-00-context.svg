@@ -91,12 +91,12 @@
   <!-- GitHub flows -->
   <path class="flow" d="M1240 165 H1135 V345 H1045"/>
   <rect class="flow-label-bg" x="1048" y="257" width="205" height="58" rx="4"/>
-  <text class="flow-label" x="1150" y="274">Submission POST, signed webhooks,</text>
-  <text class="flow-label" x="1150" y="293">runner, workflow and job facts</text>
+  <text class="flow-label" x="1150" y="274">Submission result, runner, workflow-run</text>
+  <text class="flow-label" x="1150" y="293">and job facts via GitHub API</text>
   <path class="flow" d="M1045 405 H1185 V215 H1240"/>
   <rect class="flow-label-bg" x="1052" y="354" width="205" height="42" rx="4"/>
-  <text class="flow-label" x="1154" y="371">Workflow dispatch, queries,</text>
-  <text class="flow-label" x="1154" y="390">Checks and cancellation</text>
+  <text class="flow-label" x="1154" y="371">Workflow dispatch, state queries</text>
+  <text class="flow-label" x="1154" y="390">and cancellation</text>
 
   <!-- UOP flows -->
   <path class="flow" d="M1240 420 H1135 V455 H1045"/>
