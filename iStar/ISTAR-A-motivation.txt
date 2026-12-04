@@ -1,0 +1,96 @@
+{
+  "actors": [
+    {
+      "id": "a-researcher",
+      "text": "Researcher",
+      "type": "istar.Role",
+      "x": 60,
+      "y": 40,
+      "customProperties": { "Description": "Member of the research team who submits experiments and monitors their execution." },
+      "nodes": [
+        { "id": "rg1", "text": "Submit an experiment", "type": "istar.Goal", "x": 280, "y": 100, "customProperties": { "Description": "G1" } },
+        { "id": "rg2", "text": "Execute without manual infrastructure selection", "type": "istar.Goal", "x": 280, "y": 190, "customProperties": { "Description": "G2" } },
+        { "id": "rg3", "text": "Know the experiment execution status", "type": "istar.Goal", "x": 280, "y": 280, "customProperties": { "Description": "G3" } },
+        { "id": "rg4", "text": "Cancel an experiment owned by the researcher", "type": "istar.Goal", "x": 280, "y": 370, "customProperties": { "Description": "G4" } },
+        { "id": "rsg1", "text": "Minimize manual infrastructure interaction", "type": "istar.Quality", "x": 520, "y": 100, "customProperties": { "Description": "SG1" } },
+        { "id": "rsg2", "text": "Receive understandable execution feedback", "type": "istar.Quality", "x": 520, "y": 280, "customProperties": { "Description": "SG2" } },
+        { "id": "rt1", "text": "Push experiment code to GitHub", "type": "istar.Task", "x": 760, "y": 100, "customProperties": { "Description": "T1" } },
+        { "id": "rt2", "text": "Provide experiment metadata", "type": "istar.Task", "x": 760, "y": 190, "customProperties": { "Description": "T2" } },
+        { "id": "rt3", "text": "Inspect GitHub Checks", "type": "istar.Task", "x": 760, "y": 280, "customProperties": { "Description": "T3" } },
+        { "id": "rt4", "text": "Request experiment cancellation", "type": "istar.Task", "x": 760, "y": 370, "customProperties": { "Description": "T4" } },
+        { "id": "rr1", "text": "Experiment source code", "type": "istar.Resource", "x": 1000, "y": 100, "customProperties": { "Description": "R1" } },
+        { "id": "rr2", "text": "Experiment metadata", "type": "istar.Resource", "x": 1000, "y": 190, "customProperties": { "Description": "R2" } },
+        { "id": "rr4", "text": "Experiment identifier", "type": "istar.Resource", "x": 1000, "y": 370, "customProperties": { "Description": "R4" } }
+      ]
+    },
+    {
+      "id": "a-admin",
+      "text": "Infrastructure Administrator",
+      "type": "istar.Role",
+      "x": 1400,
+      "y": 40,
+      "customProperties": { "Description": "The single person responsible for research infrastructure and platform operations." },
+      "nodes": [
+        { "id": "ag1", "text": "Maintain infrastructure availability", "type": "istar.Goal", "x": 1620, "y": 100, "customProperties": { "Description": "G1" } },
+        { "id": "ag2", "text": "Prevent resource overload", "type": "istar.Goal", "x": 1620, "y": 190, "customProperties": { "Description": "G2" } },
+        { "id": "ag3", "text": "Maintain control over execution", "type": "istar.Goal", "x": 1620, "y": 280, "customProperties": { "Description": "G3" } },
+        { "id": "ag4", "text": "Diagnose failures", "type": "istar.Goal", "x": 1620, "y": 370, "customProperties": { "Description": "G4" } },
+        { "id": "ag5", "text": "Recover normal operation", "type": "istar.Goal", "x": 1620, "y": 460, "customProperties": { "Description": "G5" } },
+        { "id": "asg1", "text": "Maintain infrastructure stability", "type": "istar.Quality", "x": 1860, "y": 100, "customProperties": { "Description": "SG1" } },
+        { "id": "asg3", "text": "Preserve scheduling correctness", "type": "istar.Quality", "x": 1860, "y": 280, "customProperties": { "Description": "SG3" } },
+        { "id": "at1", "text": "Inspect UOP telemetry", "type": "istar.Task", "x": 2100, "y": 100, "customProperties": { "Description": "T1" } },
+        { "id": "at3", "text": "Inspect queue and reservations", "type": "istar.Task", "x": 2100, "y": 280, "customProperties": { "Description": "T3" } },
+        { "id": "at4", "text": "Inspect workflow execution state", "type": "istar.Task", "x": 2100, "y": 370, "customProperties": { "Description": "T4" } },
+        { "id": "at6", "text": "Perform recovery and reconciliation", "type": "istar.Task", "x": 2100, "y": 550, "customProperties": { "Description": "T6" } },
+        { "id": "ar1", "text": "UOP telemetry", "type": "istar.Resource", "x": 2340, "y": 100, "customProperties": { "Description": "R1" } },
+        { "id": "ar3", "text": "Queue information", "type": "istar.Resource", "x": 2340, "y": 280, "customProperties": { "Description": "R3" } },
+        { "id": "ar6", "text": "Operational configuration", "type": "istar.Resource", "x": 2340, "y": 550, "customProperties": { "Description": "R6" } }
+      ]
+    }
+  ],
+  "orphans": [],
+  "dependencies": [],
+  "links": [
+    { "id": "l-rt1-rg1", "type": "istar.ContributionLink", "source": "rt1", "target": "rg1", "label": "make" },
+    { "id": "l-rt2-rg1", "type": "istar.ContributionLink", "source": "rt2", "target": "rg1", "label": "make" },
+    { "id": "l-rt3-rg3", "type": "istar.ContributionLink", "source": "rt3", "target": "rg3", "label": "make" },
+    { "id": "l-rt4-rg4", "type": "istar.ContributionLink", "source": "rt4", "target": "rg4", "label": "make" },
+    { "id": "l-rsg1-rg1", "type": "istar.QualificationLink", "source": "rsg1", "target": "rg1" },
+    { "id": "l-rsg2-rg3", "type": "istar.QualificationLink", "source": "rsg2", "target": "rg3" },
+    { "id": "l-rt1-rr1", "type": "istar.ContributionLink", "source": "rt1", "target": "rr1", "label": "make" },
+    { "id": "l-rt2-rr2", "type": "istar.ContributionLink", "source": "rt2", "target": "rr2", "label": "make" },
+    { "id": "l-rr4-rt4", "type": "istar.ContributionLink", "source": "rr4", "target": "rt4", "label": "make" },
+
+    { "id": "l-at1-ag1", "type": "istar.ContributionLink", "source": "at1", "target": "ag1", "label": "make" },
+    { "id": "l-at3-ag2", "type": "istar.ContributionLink", "source": "at3", "target": "ag2", "label": "make" },
+    { "id": "l-at3-ag3", "type": "istar.ContributionLink", "source": "at3", "target": "ag3", "label": "make" },
+    { "id": "l-at4-ag4", "type": "istar.ContributionLink", "source": "at4", "target": "ag4", "label": "make" },
+    { "id": "l-at6-ag5", "type": "istar.ContributionLink", "source": "at6", "target": "ag5", "label": "make" },
+    { "id": "l-asg1-ag1", "type": "istar.QualificationLink", "source": "asg1", "target": "ag1" },
+    { "id": "l-asg3-ag3", "type": "istar.QualificationLink", "source": "asg3", "target": "ag3" },
+    { "id": "l-at1-ar1", "type": "istar.ContributionLink", "source": "at1", "target": "ar1", "label": "make" },
+    { "id": "l-at3-ar3", "type": "istar.ContributionLink", "source": "at3", "target": "ar3", "label": "make" },
+    { "id": "l-at6-ar6", "type": "istar.ContributionLink", "source": "at6", "target": "ar6", "label": "make" }
+  ],
+  "display": {
+    "l-rt1-rg1": { "vertices": [{ "x": 760, "y": 70 }, { "x": 280, "y": 70 }] },
+    "l-rt3-rg3": { "vertices": [{ "x": 760, "y": 250 }, { "x": 280, "y": 250 }] },
+    "l-rt4-rg4": { "vertices": [{ "x": 760, "y": 340 }, { "x": 280, "y": 340 }] },
+    "l-at1-ag1": { "vertices": [{ "x": 2100, "y": 70 }, { "x": 1620, "y": 70 }] },
+    "l-at3-ag3": { "vertices": [{ "x": 2100, "y": 250 }, { "x": 1620, "y": 250 }] },
+    "l-at4-ag4": { "vertices": [{ "x": 2100, "y": 340 }, { "x": 1620, "y": 340 }] },
+    "rg2": { "width": 210, "height": 70 },
+    "ag4": { "width": 190, "height": 55 },
+    "at3": { "width": 200, "height": 60 },
+    "at6": { "width": 200, "height": 60 }
+  },
+  "tool": "pistar.2.1.0",
+  "istar": "2.0",
+  "saveDate": "Fri, 04 Dec 2026 16:04:59 GMT",
+  "diagram": {
+    "width": 2600,
+    "height": 1000,
+    "name": "ISTAR-A Combined Motivation",
+    "customProperties": { "Description": "Motivation of the Researcher and the Infrastructure Administrator, each with its own goals and a reduced set of links." }
+  }
+}

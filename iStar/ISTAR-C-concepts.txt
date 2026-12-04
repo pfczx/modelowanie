@@ -1,0 +1,188 @@
+{
+  "actors": [
+    {
+      "id": "a-experiment",
+      "text": "Experiment",
+      "type": "istar.Agent",
+      "x": 60,
+      "y": 560,
+      "customProperties": { "Description": "Concept: a unit of research work defined by code, metadata and an exact commit." },
+      "nodes": [
+        { "id": "cg1", "text": "Be executed exactly once", "type": "istar.Goal", "x": 240, "y": 620, "customProperties": { "Description": "The experiment must run once and only once." } },
+        { "id": "cg2", "text": "Be reproducible", "type": "istar.Goal", "x": 240, "y": 700, "customProperties": { "Description": "The experiment must be tied to an exact commit." } },
+        { "id": "cg3", "text": "Report its outcome", "type": "istar.Goal", "x": 240, "y": 780, "customProperties": { "Description": "The experiment must expose a final result." } }
+      ]
+    },
+    {
+      "id": "a-queue",
+      "text": "Queue",
+      "type": "istar.Agent",
+      "x": 700,
+      "y": 160,
+      "customProperties": { "Description": "Concept: the ordered set of pending experiments waiting for a machine." },
+      "nodes": [
+        { "id": "qg1", "text": "Order pending experiments fairly", "type": "istar.Goal", "x": 880, "y": 220, "customProperties": { "Description": "The queue must define a deterministic order." } },
+        { "id": "qg2", "text": "Expose queue position", "type": "istar.Goal", "x": 880, "y": 300, "customProperties": { "Description": "The queue must expose each experiment's position." } }
+      ]
+    },
+    {
+      "id": "a-reservation",
+      "text": "Reservation",
+      "type": "istar.Agent",
+      "x": 700,
+      "y": 560,
+      "customProperties": { "Description": "Concept: an exclusive, time-bound claim on a research machine." },
+      "nodes": [
+        { "id": "rvg1", "text": "Guarantee exclusive machine access", "type": "istar.Goal", "x": 880, "y": 620, "customProperties": { "Description": "The reservation must prevent conflicting allocations." } },
+        { "id": "rvg2", "text": "Expire when unused", "type": "istar.Goal", "x": 880, "y": 700, "customProperties": { "Description": "The reservation must not block a machine forever." } }
+      ]
+    },
+    {
+      "id": "a-workflow",
+      "text": "Workflow Run",
+      "type": "istar.Agent",
+      "x": 700,
+      "y": 960,
+      "customProperties": { "Description": "Concept: a concrete execution of a workflow on a runner." },
+      "nodes": [
+        { "id": "wg1", "text": "Execute assigned steps", "type": "istar.Goal", "x": 880, "y": 1020, "customProperties": { "Description": "The workflow run must execute its steps." } },
+        { "id": "wg2", "text": "Report status", "type": "istar.Goal", "x": 880, "y": 1100, "customProperties": { "Description": "The workflow run must report progress and outcome." } }
+      ]
+    },
+    {
+      "id": "a-telemetry",
+      "text": "Telemetry",
+      "type": "istar.Agent",
+      "x": 1340,
+      "y": 160,
+      "customProperties": { "Description": "Concept: the observed state of a machine over time." },
+      "nodes": [
+        { "id": "tmg1", "text": "Describe machine health", "type": "istar.Goal", "x": 1520, "y": 220, "customProperties": { "Description": "Telemetry must describe health." } },
+        { "id": "tmg2", "text": "Describe utilization", "type": "istar.Goal", "x": 1520, "y": 300, "customProperties": { "Description": "Telemetry must describe utilization." } }
+      ]
+    },
+    {
+      "id": "a-machine",
+      "text": "Research Machine",
+      "type": "istar.Agent",
+      "x": 1340,
+      "y": 560,
+      "customProperties": { "Description": "Concept: a physical research machine with a self-hosted runner." },
+      "nodes": [
+        { "id": "mg1", "text": "Host one experiment at a time", "type": "istar.Goal", "x": 1520, "y": 620, "customProperties": { "Description": "The machine must not be overloaded." } },
+        { "id": "mg2", "text": "Report health", "type": "istar.Goal", "x": 1520, "y": 700, "customProperties": { "Description": "The machine must report its health and utilization." } }
+      ]
+    },
+    {
+      "id": "a-checkrun",
+      "text": "Check Run",
+      "type": "istar.Agent",
+      "x": 1340,
+      "y": 960,
+      "customProperties": { "Description": "Concept: the published execution feedback attached to a commit." },
+      "nodes": [
+        { "id": "ckg1", "text": "Expose execution feedback", "type": "istar.Goal", "x": 1520, "y": 1020, "customProperties": { "Description": "The check run must expose status and logs." } },
+        { "id": "ckg2", "text": "Reflect final outcome", "type": "istar.Goal", "x": 1520, "y": 1100, "customProperties": { "Description": "The check run must reflect the final result." } }
+      ]
+    }
+  ],
+  "orphans": [],
+  "dependencies": [
+    {
+      "id": "d-sched",
+      "text": "Be scheduled in order",
+      "type": "istar.Goal",
+      "x": 500,
+      "y": 350,
+      "customProperties": { "Description": "An Experiment depends on the Queue to be scheduled in a fair order." },
+      "source": "a-experiment",
+      "target": "a-queue"
+    },
+    {
+      "id": "d-time",
+      "text": "Exclusive machine time",
+      "type": "istar.Resource",
+      "x": 500,
+      "y": 560,
+      "customProperties": { "Description": "An Experiment depends on a Reservation for exclusive machine time." },
+      "source": "a-experiment",
+      "target": "a-reservation"
+    },
+    {
+      "id": "d-exec",
+      "text": "Be executed",
+      "type": "istar.Goal",
+      "x": 500,
+      "y": 770,
+      "customProperties": { "Description": "An Experiment depends on a Workflow Run to be executed." },
+      "source": "a-experiment",
+      "target": "a-workflow"
+    },
+    {
+      "id": "d-elig",
+      "text": "Eligible machines",
+      "type": "istar.Resource",
+      "x": 1100,
+      "y": 160,
+      "customProperties": { "Description": "The Queue depends on Telemetry to know which machines are eligible." },
+      "source": "a-queue",
+      "target": "a-telemetry"
+    },
+    {
+      "id": "d-cap",
+      "text": "Available capacity",
+      "type": "istar.Resource",
+      "x": 1100,
+      "y": 560,
+      "customProperties": { "Description": "A Reservation depends on the Research Machine for available capacity." },
+      "source": "a-reservation",
+      "target": "a-machine"
+    },
+    {
+      "id": "d-out",
+      "text": "Report outcome",
+      "type": "istar.Goal",
+      "x": 1100,
+      "y": 960,
+      "customProperties": { "Description": "A Workflow Run depends on the Check Run to report the outcome." },
+      "source": "a-workflow",
+      "target": "a-checkrun"
+    }
+  ],
+  "links": [
+    { "id": "l-d-sched-a", "type": "istar.DependencyLink", "source": "a-experiment", "target": "d-sched" },
+    { "id": "l-d-sched-b", "type": "istar.DependencyLink", "source": "d-sched", "target": "a-queue" },
+    { "id": "l-d-time-a", "type": "istar.DependencyLink", "source": "a-experiment", "target": "d-time" },
+    { "id": "l-d-time-b", "type": "istar.DependencyLink", "source": "d-time", "target": "a-reservation" },
+    { "id": "l-d-exec-a", "type": "istar.DependencyLink", "source": "a-experiment", "target": "d-exec" },
+    { "id": "l-d-exec-b", "type": "istar.DependencyLink", "source": "d-exec", "target": "a-workflow" },
+    { "id": "l-d-elig-a", "type": "istar.DependencyLink", "source": "a-queue", "target": "d-elig" },
+    { "id": "l-d-elig-b", "type": "istar.DependencyLink", "source": "d-elig", "target": "a-telemetry" },
+    { "id": "l-d-cap-a", "type": "istar.DependencyLink", "source": "a-reservation", "target": "d-cap" },
+    { "id": "l-d-cap-b", "type": "istar.DependencyLink", "source": "d-cap", "target": "a-machine" },
+    { "id": "l-d-out-a", "type": "istar.DependencyLink", "source": "a-workflow", "target": "d-out" },
+    { "id": "l-d-out-b", "type": "istar.DependencyLink", "source": "d-out", "target": "a-checkrun" },
+
+    { "id": "l-cg1-cg2", "type": "istar.AndRefinementLink", "source": "cg1", "target": "cg2" },
+    { "id": "l-wg1-wg2", "type": "istar.AndRefinementLink", "source": "wg1", "target": "wg2" }
+  ],
+  "display": {
+    "d-sched": { "width": 190, "height": 60 },
+    "d-time": { "width": 190, "height": 60 },
+    "d-exec": { "width": 170, "height": 55 },
+    "d-elig": { "width": 180, "height": 55 },
+    "d-cap": { "width": 180, "height": 55 },
+    "d-out": { "width": 170, "height": 55 },
+    "rvg1": { "width": 210, "height": 65 },
+    "mg1": { "width": 200, "height": 60 }
+  },
+  "tool": "pistar.2.1.0",
+  "istar": "2.0",
+  "saveDate": "Fri, 04 Dec 2026 16:04:59 GMT",
+  "diagram": {
+    "width": 1800,
+    "height": 1400,
+    "name": "ISTAR-C Domain Concept Model",
+    "customProperties": { "Description": "Conceptual model in three left-to-right layers with only the key dependencies." }
+  }
+}

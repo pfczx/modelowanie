@@ -1,0 +1,219 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build & test uop-agent-sdk
+        run: ./mvnw -T 1C -B -pl uop-agent-sdk -am verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-sdk
+          path: "**/target/jacoco.exec"
+          if-no-files-found: ignore
+
+  test-collectors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build & test uop-agent-collectors
+        run: ./mvnw -T 1C -B -pl uop-agent-collectors -am verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-collectors
+          path: "**/target/jacoco.exec"
+          if-no-files-found: ignore
+
+  test-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build & test uop-agent
+        run: ./mvnw -T 1C -B -pl uop-agent -am verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-agent
+          path: "**/target/jacoco.exec"
+          if-no-files-found: ignore
+
+  test-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build & test uop-backend
+        run: ./mvnw -T 1C -B -pl uop-backend -am verify -DexcludedGroups=e2e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-backend
+          path: "**/target/jacoco.exec"
+          if-no-files-found: ignore
+
+  test-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build & test uop-backend e2e
+        run: ./mvnw -T 1C -B -pl uop-backend -am verify -Dgroups=e2e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-e2e
+          path: "**/target/jacoco.exec"
+          if-no-files-found: ignore
+
+  coverage:
+    needs: [test-sdk, test-collectors, test-agent, test-backend, test-e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - uses: actions/download-artifact@v4
+        with:
+          path: jacoco-exec
+      - name: Merge jacoco.exec files per module
+        run: |
+          set -e
+          rm -rf /tmp/jacoco /tmp/jacoco.zip
+          curl -sSL -o /tmp/jacoco.zip \
+            https://repo1.maven.org/maven2/org/jacoco/jacoco/0.8.12/jacoco-0.8.12.zip
+          unzip -q /tmp/jacoco.zip -d /tmp/jacoco
+          CLI=$(find /tmp/jacoco -name 'jacococli.jar' | head -1)
+          echo "Using JaCoCo CLI: $CLI"
+          echo "Downloaded exec files:"
+          find jacoco-exec -name 'jacoco.exec' -print
+               for module in $(find jacoco-exec -name 'jacoco.exec' \
+              | sed -E 's#^.*/(uop-[^/]+)/target/jacoco.exec$#\1#' | sort -u); do
+            if [ ! -d "$module" ]; then
+              continue
+            fi
+            execs=()
+            while IFS= read -r -d '' f; do execs+=("$f"); done \
+              < <(find jacoco-exec -name 'jacoco.exec' -path "*/$module/target/*" -print0)
+            if [ ${#execs[@]} -eq 0 ]; then
+              continue
+            fi
+            mkdir -p "$module/target"
+            java -jar "$CLI" merge "${execs[@]}" --destfile "$module/target/jacoco.exec"
+            echo "Merged ${#execs[@]} exec file(s) into $module/target/jacoco.exec"
+          done
+      - name: Compile modules (no tests)
+        run: ./mvnw -T 1C -B verify -DskipTests
+      - name: Merge exec files and generate combined coverage (printed to log)
+        run: |
+          set -e
+          CLI=$(find /tmp/jacoco -name 'jacococli.jar' | head -1)
+          if [ -z "$CLI" ]; then
+            rm -rf /tmp/jacoco /tmp/jacoco.zip
+            curl -sSL -o /tmp/jacoco.zip \
+              https://repo1.maven.org/maven2/org/jacoco/jacoco/0.8.12/jacoco-0.8.12.zip
+            unzip -q /tmp/jacoco.zip -d /tmp/jacoco
+            CLI=$(find /tmp/jacoco -name 'jacococli.jar' | head -1)
+          fi
+          echo "Using JaCoCo CLI: $CLI"
+
+          # Merge the raw per-job exec files (not the staged per-module copies),
+          # so every job's coverage is always included regardless of staging.
+          EXEC_FILES=()
+          while IFS= read -r -d '' f; do EXEC_FILES+=("$f"); done \
+            < <(find ./jacoco-exec -name jacoco.exec -print0)
+                   CLASS_ARGS=()
+          while IFS= read -r -d '' f; do
+            case "$f" in
+              *uop-proto*|*/dto/*|*/config/*|*/exception/*|*/enums/*|*/demo/*|*UopApplication*)
+                continue;;
+            esac
+            CLASS_ARGS+=(--classfiles "$f")
+          done < <(find . -path '*/target/classes/*' -name '*.class' -print0)
+
+          java -jar "$CLI" merge "${EXEC_FILES[@]}" --destfile /tmp/jacoco-merged.exec
+          java -jar "$CLI" report /tmp/jacoco-merged.exec "${CLASS_ARGS[@]}" \
+            --xml /tmp/jacoco-combined.xml
+
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse('/tmp/jacoco-combined.xml').getroot()
+          counters = {c.get('type'): c for c in root.findall('counter')}
+          def pct(t):
+              c = counters.get(t)
+              if c is None:
+                  return None
+              m = int(c.get('missed')); cov = int(c.get('covered')); tot = m + cov
+              return (cov / tot * 100) if tot else 0.0
+          print("\n===== Combined JaCoCo Coverage =====")
+          for t in ('INSTRUCTION', 'BRANCH', 'LINE', 'METHOD', 'CLASS'):
+              p = pct(t)
+              if p is None:
+                  continue
+              c = counters[t]; m = int(c.get('missed')); cov = int(c.get('covered'))
+              print(f"{t:<12}: {p:6.2f}% ({cov}/{m + cov})")
+          # jacoco-console-reporter weighted combined metric.
+          cls, meth, br, ln = pct('CLASS'), pct('METHOD'), pct('BRANCH'), pct('LINE')
+          if None not in (cls, meth, br, ln):
+              combined = cls * 0.1 + meth * 0.1 + br * 0.4 + ln * 0.4
+              print(f"\nCombined coverage: {combined:.2f}% (Class 10%, Method 10%, Branch 40%, Line 40%)")
+
+          # Per-class line coverage, lowest first (what's not covered).
+          # Skip packages the Maven JaCoCo config excludes (dto/config/exception/
+          # enums/demo) so the list shows real uncovered code, not noise.
+          EXCL = ('dto/', 'config/', 'exception/', 'enums/', '/demo/', 'proto/', 'UopApplication')
+          def line_pct(el):
+              for c in el.findall('counter'):
+                  if c.get('type') == 'LINE':
+                      m = int(c.get('missed')); cov = int(c.get('covered')); tot = m + cov
+                      return (cov / tot * 100) if tot else 100.0
+              return 100.0
+          rows = []
+          for pkg in root.findall('package'):
+              for cls in pkg.findall('class'):
+                  name = cls.get('name')
+                  if any(x in name for x in EXCL):
+                      continue
+                  rows.append((line_pct(cls), name))
+          rows.sort()
+          print("\n===== Lowest-covered classes (by line %, excl. DTO/config/exception/enum/demo) =====")
+          for pct, name in rows[:20]:
+              print(f"{pct:6.2f}%  {name.replace('/', '.')}")
+          print("===================================\n")
+          PY

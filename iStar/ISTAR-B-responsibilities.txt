@@ -1,0 +1,204 @@
+{
+  "actors": [
+    {
+      "id": "a-github",
+      "text": "GitHub",
+      "type": "istar.Agent",
+      "x": 60,
+      "y": 40,
+      "customProperties": { "Description": "Hosts version-controlled experiment code, runs submission workflows and exposes workflow information." },
+      "nodes": [
+        { "id": "ghg1", "text": "Host version-controlled experiment code", "type": "istar.Goal", "x": 240, "y": 100, "customProperties": { "Description": "G1" } },
+        { "id": "ghg2", "text": "Run submission workflows", "type": "istar.Goal", "x": 240, "y": 180, "customProperties": { "Description": "G2" } },
+        { "id": "ghg3", "text": "Expose workflow and job information", "type": "istar.Goal", "x": 240, "y": 260, "customProperties": { "Description": "G3" } },
+        { "id": "ghsg1", "text": "Reproducibility", "type": "istar.Quality", "x": 440, "y": 100, "customProperties": { "Description": "SG1" } },
+        { "id": "ght1", "text": "Trigger workflow on push", "type": "istar.Task", "x": 640, "y": 100, "customProperties": { "Description": "T1" } },
+        { "id": "ght2", "text": "Execute decide job", "type": "istar.Task", "x": 640, "y": 180, "customProperties": { "Description": "T2" } },
+        { "id": "ght3", "text": "Send metadata to Dispatcher", "type": "istar.Task", "x": 640, "y": 260, "customProperties": { "Description": "T3" } },
+        { "id": "ght4", "text": "Expose API and webhooks", "type": "istar.Task", "x": 640, "y": 340, "customProperties": { "Description": "T4" } },
+        { "id": "ghr1", "text": "Repository", "type": "istar.Resource", "x": 840, "y": 100, "customProperties": { "Description": "R1" } },
+        { "id": "ghr3", "text": "Workflow definitions", "type": "istar.Resource", "x": 840, "y": 260, "customProperties": { "Description": "R3" } }
+      ]
+    },
+    {
+      "id": "a-actions",
+      "text": "GitHub Actions",
+      "type": "istar.Agent",
+      "x": 900,
+      "y": 40,
+      "customProperties": { "Description": "Executes workflow jobs on runners and reports job status and logs." },
+      "nodes": [
+        { "id": "gag1", "text": "Execute workflow jobs", "type": "istar.Goal", "x": 1080, "y": 100, "customProperties": { "Description": "G1" } },
+        { "id": "gag2", "text": "Provide runner environment", "type": "istar.Goal", "x": 1080, "y": 180, "customProperties": { "Description": "G2" } },
+        { "id": "gag3", "text": "Report job status and logs", "type": "istar.Goal", "x": 1080, "y": 260, "customProperties": { "Description": "G3" } },
+        { "id": "gasg1", "text": "Execution isolation", "type": "istar.Quality", "x": 1280, "y": 100, "customProperties": { "Description": "SG1" } },
+        { "id": "gat1", "text": "Queue jobs", "type": "istar.Task", "x": 1480, "y": 100, "customProperties": { "Description": "T1" } },
+        { "id": "gat2", "text": "Provision self-hosted runner", "type": "istar.Task", "x": 1480, "y": 180, "customProperties": { "Description": "T2" } },
+        { "id": "gat3", "text": "Execute steps", "type": "istar.Task", "x": 1480, "y": 260, "customProperties": { "Description": "T3" } },
+        { "id": "gat4", "text": "Stream logs", "type": "istar.Task", "x": 1480, "y": 340, "customProperties": { "Description": "T4" } },
+        { "id": "gar1", "text": "Runner", "type": "istar.Resource", "x": 1680, "y": 100, "customProperties": { "Description": "R1" } }
+      ]
+    },
+    {
+      "id": "a-dispatcher",
+      "text": "Dispatcher",
+      "type": "istar.Agent",
+      "x": 1740,
+      "y": 40,
+      "customProperties": { "Description": "Coordinates submission, queueing, resource assessment, scheduling, reservations, execution tracking and administration." },
+      "nodes": [
+        { "id": "dpg1", "text": "Accept valid submissions", "type": "istar.Goal", "x": 1920, "y": 100, "customProperties": { "Description": "G1" } },
+        { "id": "dpg2", "text": "Maintain consistent queue", "type": "istar.Goal", "x": 1920, "y": 160, "customProperties": { "Description": "G2" } },
+        { "id": "dpg3", "text": "Select eligible machines", "type": "istar.Goal", "x": 1920, "y": 220, "customProperties": { "Description": "G3" } },
+        { "id": "dpg4", "text": "Prevent conflicting allocations", "type": "istar.Goal", "x": 1920, "y": 280, "customProperties": { "Description": "G4" } },
+        { "id": "dpg5", "text": "Dispatch and track execution", "type": "istar.Goal", "x": 1920, "y": 340, "customProperties": { "Description": "G5" } },
+        { "id": "dpg6", "text": "Recover interrupted operations", "type": "istar.Goal", "x": 1920, "y": 400, "customProperties": { "Description": "G6" } },
+        { "id": "dpsg1", "text": "Throughput", "type": "istar.Quality", "x": 2120, "y": 100, "customProperties": { "Description": "SG1" } },
+        { "id": "dpt1", "text": "Authenticate and validate", "type": "istar.Task", "x": 2320, "y": 100, "customProperties": { "Description": "T1" } },
+        { "id": "dpt2", "text": "Persist experiment records", "type": "istar.Task", "x": 2320, "y": 160, "customProperties": { "Description": "T2" } },
+        { "id": "dpt3", "text": "Retrieve UOP telemetry", "type": "istar.Task", "x": 2320, "y": 220, "customProperties": { "Description": "T3" } },
+        { "id": "dpt4", "text": "Evaluate eligibility and select machine", "type": "istar.Task", "x": 2320, "y": 280, "customProperties": { "Description": "T4" } },
+        { "id": "dpt5", "text": "Create reservation", "type": "istar.Task", "x": 2320, "y": 340, "customProperties": { "Description": "T5" } },
+        { "id": "dpt6", "text": "Dispatch workflow", "type": "istar.Task", "x": 2320, "y": 400, "customProperties": { "Description": "T6" } },
+        { "id": "dpt7", "text": "Process webhooks and reconcile", "type": "istar.Task", "x": 2320, "y": 460, "customProperties": { "Description": "T7" } },
+        { "id": "dpr1", "text": "Dispatcher SQLite", "type": "istar.Resource", "x": 2520, "y": 100, "customProperties": { "Description": "R1" } },
+        { "id": "dpr2", "text": "UOP API", "type": "istar.Resource", "x": 2520, "y": 160, "customProperties": { "Description": "R2" } }
+      ]
+    },
+    {
+      "id": "a-uop-platform",
+      "text": "UOP Platform",
+      "type": "istar.Agent",
+      "x": 500,
+      "y": 1200,
+      "customProperties": { "Description": "Observability backend that collects, persists and exposes infrastructure telemetry." },
+      "nodes": [
+        { "id": "upg1", "text": "Observe infrastructure", "type": "istar.Goal", "x": 680, "y": 1280, "customProperties": { "Description": "G1" } },
+        { "id": "upg2", "text": "Collect telemetry", "type": "istar.Goal", "x": 680, "y": 1360, "customProperties": { "Description": "G2" } },
+        { "id": "upg3", "text": "Maintain monitor inventory", "type": "istar.Goal", "x": 680, "y": 1440, "customProperties": { "Description": "G3" } },
+        { "id": "upsg1", "text": "Reliable visibility", "type": "istar.Quality", "x": 880, "y": 1280, "customProperties": { "Description": "SG1" } },
+        { "id": "upt1", "text": "Collect via UOP Agents", "type": "istar.Task", "x": 1080, "y": 1280, "customProperties": { "Description": "T1" } },
+        { "id": "upt2", "text": "Persist telemetry", "type": "istar.Task", "x": 1080, "y": 1360, "customProperties": { "Description": "T2" } },
+        { "id": "upt3", "text": "Expose API", "type": "istar.Task", "x": 1080, "y": 1440, "customProperties": { "Description": "T3" } },
+        { "id": "upr2", "text": "Observation data", "type": "istar.Resource", "x": 1280, "y": 1360, "customProperties": { "Description": "R2" } }
+      ]
+    },
+    {
+      "id": "a-uop-agent",
+      "text": "UOP Agent",
+      "type": "istar.Agent",
+      "x": 1700,
+      "y": 1200,
+      "customProperties": { "Description": "Lightweight collector running on each research machine; observes local metrics and pushes them to the UOP Platform." },
+      "nodes": [
+        { "id": "uag1", "text": "Observe local machine", "type": "istar.Goal", "x": 1880, "y": 1280, "customProperties": { "Description": "G1" } },
+        { "id": "uag2", "text": "Report telemetry", "type": "istar.Goal", "x": 1880, "y": 1360, "customProperties": { "Description": "G2" } },
+        { "id": "uasg1", "text": "Fresh telemetry", "type": "istar.Quality", "x": 2080, "y": 1280, "customProperties": { "Description": "SG1" } },
+        { "id": "uat1", "text": "Collect metrics", "type": "istar.Task", "x": 2280, "y": 1280, "customProperties": { "Description": "T1" } },
+        { "id": "uat2", "text": "Push observations", "type": "istar.Task", "x": 2280, "y": 1360, "customProperties": { "Description": "T2" } },
+        { "id": "uar1", "text": "Machine metrics", "type": "istar.Resource", "x": 2480, "y": 1280, "customProperties": { "Description": "R1" } }
+      ]
+    }
+  ],
+  "orphans": [],
+  "dependencies": [
+    {
+      "id": "d-facts",
+      "text": "Workflow dispatch and execution facts",
+      "type": "istar.Goal",
+      "x": 1500,
+      "y": 900,
+      "customProperties": { "Description": "Dispatcher depends on GitHub for workflow dispatch, job state and Check Runs." },
+      "source": "a-dispatcher",
+      "target": "a-github"
+    },
+    {
+      "id": "d-inv",
+      "text": "Machine inventory and telemetry",
+      "type": "istar.Resource",
+      "x": 1400,
+      "y": 1080,
+      "customProperties": { "Description": "Dispatcher depends on the UOP Platform for machine inventory and telemetry." },
+      "source": "a-dispatcher",
+      "target": "a-uop-platform"
+    },
+    {
+      "id": "d-obs",
+      "text": "Telemetry observations",
+      "type": "istar.Resource",
+      "x": 1500,
+      "y": 1320,
+      "customProperties": { "Description": "The UOP Platform depends on UOP Agents for the raw observations." },
+      "source": "a-uop-platform",
+      "target": "a-uop-agent"
+    }
+  ],
+  "links": [
+    { "id": "l-ght1-ghg2", "type": "istar.ContributionLink", "source": "ght1", "target": "ghg2", "label": "make" },
+    { "id": "l-ght3-ghg2", "type": "istar.ContributionLink", "source": "ght3", "target": "ghg2", "label": "make" },
+    { "id": "l-ght4-ghg3", "type": "istar.ContributionLink", "source": "ght4", "target": "ghg3", "label": "make" },
+    { "id": "l-ghsg1-ghg1", "type": "istar.QualificationLink", "source": "ghsg1", "target": "ghg1" },
+    { "id": "l-ght1-ghr1", "type": "istar.ContributionLink", "source": "ght1", "target": "ghr1", "label": "make" },
+    { "id": "l-ght2-ghr3", "type": "istar.ContributionLink", "source": "ght2", "target": "ghr3", "label": "make" },
+
+    { "id": "l-gat1-gag1", "type": "istar.ContributionLink", "source": "gat1", "target": "gag1", "label": "make" },
+    { "id": "l-gat2-gag2", "type": "istar.ContributionLink", "source": "gat2", "target": "gag2", "label": "make" },
+    { "id": "l-gat4-gag3", "type": "istar.ContributionLink", "source": "gat4", "target": "gag3", "label": "make" },
+    { "id": "l-gasg1-gag2", "type": "istar.QualificationLink", "source": "gasg1", "target": "gag2" },
+    { "id": "l-gat2-gar1", "type": "istar.ContributionLink", "source": "gat2", "target": "gar1", "label": "make" },
+
+    { "id": "l-dpt1-dpg1", "type": "istar.ContributionLink", "source": "dpt1", "target": "dpg1", "label": "make" },
+    { "id": "l-dpt2-dpg2", "type": "istar.ContributionLink", "source": "dpt2", "target": "dpg2", "label": "make" },
+    { "id": "l-dpt4-dpg3", "type": "istar.ContributionLink", "source": "dpt4", "target": "dpg3", "label": "make" },
+    { "id": "l-dpt5-dpg4", "type": "istar.ContributionLink", "source": "dpt5", "target": "dpg4", "label": "make" },
+    { "id": "l-dpt6-dpg5", "type": "istar.ContributionLink", "source": "dpt6", "target": "dpg5", "label": "make" },
+    { "id": "l-dpt7-dpg6", "type": "istar.ContributionLink", "source": "dpt7", "target": "dpg6", "label": "make" },
+    { "id": "l-dpsg1-dpg5", "type": "istar.QualificationLink", "source": "dpsg1", "target": "dpg5" },
+    { "id": "l-dpt2-dpr1", "type": "istar.ContributionLink", "source": "dpt2", "target": "dpr1", "label": "make" },
+    { "id": "l-dpt3-dpr2", "type": "istar.ContributionLink", "source": "dpt3", "target": "dpr2", "label": "make" },
+
+    { "id": "l-upt1-upg1", "type": "istar.ContributionLink", "source": "upt1", "target": "upg1", "label": "make" },
+    { "id": "l-upt2-upg2", "type": "istar.ContributionLink", "source": "upt2", "target": "upg2", "label": "make" },
+    { "id": "l-upt3-upg3", "type": "istar.ContributionLink", "source": "upt3", "target": "upg3", "label": "make" },
+    { "id": "l-upsg1-upg1", "type": "istar.QualificationLink", "source": "upsg1", "target": "upg1" },
+    { "id": "l-upt1-upr2", "type": "istar.ContributionLink", "source": "upt1", "target": "upr2", "label": "make" },
+
+    { "id": "l-uat1-uag1", "type": "istar.ContributionLink", "source": "uat1", "target": "uag1", "label": "make" },
+    { "id": "l-uat2-uag2", "type": "istar.ContributionLink", "source": "uat2", "target": "uag2", "label": "make" },
+    { "id": "l-uasg1-uag2", "type": "istar.QualificationLink", "source": "uasg1", "target": "uag2" },
+    { "id": "l-uat1-uar1", "type": "istar.ContributionLink", "source": "uat1", "target": "uar1", "label": "make" },
+
+    { "id": "l-dep-facts-a", "type": "istar.DependencyLink", "source": "a-dispatcher", "target": "d-facts" },
+    { "id": "l-dep-facts-b", "type": "istar.DependencyLink", "source": "d-facts", "target": "a-github" },
+    { "id": "l-dep-inv-a", "type": "istar.DependencyLink", "source": "a-dispatcher", "target": "d-inv" },
+    { "id": "l-dep-inv-b", "type": "istar.DependencyLink", "source": "d-inv", "target": "a-uop-platform" },
+    { "id": "l-dep-obs-a", "type": "istar.DependencyLink", "source": "a-uop-platform", "target": "d-obs" },
+    { "id": "l-dep-obs-b", "type": "istar.DependencyLink", "source": "d-obs", "target": "a-uop-agent" }
+  ],
+  "display": {
+    "l-gat1-gag1": { "vertices": [{ "x": 1480, "y": 70 }, { "x": 1080, "y": 70 }] },
+    "l-gat2-gag2": { "vertices": [{ "x": 1480, "y": 150 }, { "x": 1080, "y": 150 }] },
+    "l-dpt1-dpg1": { "vertices": [{ "x": 2320, "y": 70 }, { "x": 1920, "y": 70 }] },
+    "l-dpt2-dpg2": { "vertices": [{ "x": 2320, "y": 130 }, { "x": 1920, "y": 130 }] },
+    "l-dpsg1-dpg5": { "vertices": [{ "x": 2020, "y": 100 }, { "x": 2020, "y": 340 }] },
+    "l-upt1-upg1": { "vertices": [{ "x": 1080, "y": 1250 }, { "x": 680, "y": 1250 }] },
+    "l-upt2-upg2": { "vertices": [{ "x": 1080, "y": 1330 }, { "x": 680, "y": 1330 }] },
+    "l-uat1-uag1": { "vertices": [{ "x": 2280, "y": 1250 }, { "x": 1880, "y": 1250 }] },
+    "l-uat2-uag2": { "vertices": [{ "x": 2280, "y": 1330 }, { "x": 1880, "y": 1330 }] },
+    "d-facts": { "width": 210, "height": 70 },
+    "d-inv": { "width": 200, "height": 70 },
+    "d-obs": { "width": 190, "height": 60 },
+    "ghg1": { "width": 210, "height": 65 },
+    "dpt4": { "width": 220, "height": 70 },
+    "dpt7": { "width": 200, "height": 60 }
+  },
+  "tool": "pistar.2.1.0",
+  "istar": "2.0",
+  "saveDate": "Fri, 04 Dec 2026 16:04:59 GMT",
+  "diagram": {
+    "width": 2800,
+    "height": 1700,
+    "name": "ISTAR-B Responsibilities",
+    "customProperties": { "Description": "Responsibilities of GitHub, GitHub Actions, Dispatcher, UOP Platform and UOP Agent with a reduced set of links." }
+  }
+}

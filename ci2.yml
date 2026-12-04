@@ -1,0 +1,67 @@
+name: Execute Experiment
+
+on:
+  workflow_dispatch:
+    inputs:
+      experiment_id:
+        description: "Experiment identifier"
+        required: true
+        type: string
+
+      researcher:
+        description: "Researcher who submitted the experiment"
+        required: true
+        type: string
+
+      commit_sha:
+        description: "Commit to execute"
+        required: true
+        type: string
+
+      machine_label:
+        description: "Selected machine runner label"
+        required: true
+        type: string
+
+      experiment_path:
+        description: "Experiment directory"
+        required: true
+        type: string
+
+      script_path:
+        description: "Experiment entry point"
+        required: true
+        type: string
+
+run-name: "Experiment ${{ inputs.experiment_id }} by @${{ inputs.researcher }}"
+
+permissions:
+  contents: read
+
+jobs:
+  execute:
+    name: "Run on ${{ inputs.machine_label }}"
+    runs-on:
+      - self-hosted
+      - "${{ inputs.machine_label }}"
+
+    steps:
+      - name: Checkout experiment commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit_sha }}
+
+      - name: Display experiment information
+        run: |
+          echo "Experiment: ${{ inputs.experiment_id }}"
+          echo "Researcher: @${{ inputs.researcher }}"
+          echo "Machine: ${{ inputs.machine_label }}"
+
+      - name: Execute experiment
+        env:
+          EXPERIMENT_ID: ${{ inputs.experiment_id }}
+          EXPERIMENT_PATH: ${{ inputs.experiment_path }}
+          SCRIPT_PATH: ${{ inputs.script_path }}
+        run: |
+          cd "$EXPERIMENT_PATH"
+          python "$GITHUB_WORKSPACE/$SCRIPT_PATH"

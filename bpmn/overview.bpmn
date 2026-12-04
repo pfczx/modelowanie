@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" id="Definitions_517" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.54.0">
+  <bpmn:collaboration id="Collab_497" name="Experiment Scheduling Platform — Process Overview">
+    <bpmn:extensionElements />
+    <bpmn:participant id="Participant_498" name="Researcher" />
+    <bpmn:participant id="Participant_499" name="GitHub" />
+    <bpmn:participant id="Participant_500" name="Dispatcher" />
+    <bpmn:participant id="Participant_501" name="UOP Observation Platform" />
+    <bpmn:participant id="Participant_503" name="Infrastructure Administrator" />
+    <bpmn:participant id="Participant_502" name="Research Machine" />
+    <bpmn:messageFlow id="MessageFlow_504" name="Code Push" sourceRef="Participant_498" targetRef="Participant_499" />
+    <bpmn:messageFlow id="MessageFlow_505" name="Experiment Submission Request" sourceRef="Participant_499" targetRef="Participant_500" />
+    <bpmn:messageFlow id="MessageFlow_506" name="Workflow Dispatch Request" sourceRef="Participant_500" targetRef="Participant_499" />
+    <bpmn:messageFlow id="MessageFlow_507" name="Workflow and Runner State Request" sourceRef="Participant_500" targetRef="Participant_499" />
+    <bpmn:messageFlow id="MessageFlow_508" name="Workflow and Runner State Response" sourceRef="Participant_499" targetRef="Participant_500" />
+    <bpmn:messageFlow id="MessageFlow_509" name="Check Run Update" sourceRef="Participant_500" targetRef="Participant_499" />
+    <bpmn:messageFlow id="MessageFlow_510" name="Telemetry Request" sourceRef="Participant_500" targetRef="Participant_501" />
+    <bpmn:messageFlow id="MessageFlow_511" name="Telemetry Response" sourceRef="Participant_501" targetRef="Participant_500" />
+    <bpmn:messageFlow id="MessageFlow_512" name="Own Experiment Cancellation Request" sourceRef="Participant_498" targetRef="Participant_500" />
+    <bpmn:messageFlow id="MessageFlow_514" name="Infrastructure Inspection Request" sourceRef="Participant_503" targetRef="Participant_501" />
+    <bpmn:messageFlow id="MessageFlow_513" name="Administrative Cancellation Request" sourceRef="Participant_503" targetRef="Participant_500" />
+    <bpmn:messageFlow id="MessageFlow_517" name="Telemetry (UOP Agent)" sourceRef="Participant_502" targetRef="Participant_501" />
+    <bpmn:messageFlow id="MessageFlow_516" name="Runner &#38; Job State" sourceRef="Participant_502" targetRef="Participant_499" />
+    <bpmn:messageFlow id="MessageFlow_515" name="Runner Job Assignment" sourceRef="Participant_499" targetRef="Participant_502" />
+  </bpmn:collaboration>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_515">
+    <bpmndi:BPMNPlane id="BPMNPlane_516" bpmnElement="Collab_497">
+      <bpmndi:BPMNShape id="S_Participant_498" bpmnElement="Participant_498" isHorizontal="true" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="160" y="280" width="310" height="120" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Participant_499" bpmnElement="Participant_499" isHorizontal="true" bioc:stroke="#5b176d" bioc:fill="#e1bee7" color:background-color="#e1bee7" color:border-color="#5b176d">
+        <dc:Bounds x="610" y="350" width="300" height="220" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Participant_500" bpmnElement="Participant_500" isHorizontal="true" bioc:stroke="#0d4372" bioc:fill="#bbdefb" color:background-color="#bbdefb" color:border-color="#0d4372">
+        <dc:Bounds x="1330" y="350" width="300" height="200" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Participant_501" bpmnElement="Participant_501" isHorizontal="true" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+        <dc:Bounds x="1830" y="370" width="300" height="170" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Participant_503" bpmnElement="Participant_503" isHorizontal="true" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="1650" y="80" width="300" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Participant_502" bpmnElement="Participant_502" isHorizontal="true" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+        <dc:Bounds x="1180" y="630" width="300" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_MessageFlow_504" bpmnElement="MessageFlow_504" bioc:stroke="#6b3c00" color:border-color="#6b3c00">
+        <di:waypoint x="470" y="370" />
+        <di:waypoint x="610" y="370" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="508" y="353" width="55" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MessageFlow_505" bpmnElement="MessageFlow_505" bioc:stroke="#5b176d" color:border-color="#5b176d">
+        <di:waypoint x="910" y="378" />
+        <di:waypoint x="1330" y="378" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="933" y="361" width="160" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MessageFlow_506" bpmnElement="MessageFlow_506" bioc:stroke="#0d4372" color:border-color="#0d4372">
+        <di:waypoint x="1330" y="490" />
+        <di:waypoint x="910" y="490" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1077" y="470" width="220" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MessageFlow_507" bpmnElement="MessageFlow_507" bioc:stroke="#0d4372" color:border-color="#0d4372">
+        <di:waypoint x="1330" y="530" />
+        <di:waypoint x="910" y="530" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1058" y="513" width="260" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MessageFlow_508" bpmnElement="MessageFlow_508" bioc:stroke="#5b176d" color:border-color="#5b176d">
+        <di:waypoint x="910" y="350" />
+        <di:waypoint x="1330" y="350" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="927" y="333" width="187" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MessageFlow_509" bpmnElement="MessageFlow_509" bioc:stroke="#0d4372" color:border-color="#0d4372">
+        <di:waypoint x="1330" y="450" />
+        <di:waypoint x="910" y="450" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1133" y="425" width="93" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MessageFlow_510" bpmnElement="MessageFlow_510" bioc:stroke="#0d4372" color:border-color="#0d4372">
+        <di:waypoint x="1630" y="490" />
+        <di:waypoint x="1830" y="490" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1613" y="476" width="140" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MessageFlow_511" bpmnElement="MessageFlow_511" bioc:stroke="#831311" color:border-color="#831311">
+        <di:waypoint x="1830" y="418" />
+        <di:waypoint x="1630" y="418" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1700" y="403" width="140" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MessageFlow_512" bpmnElement="MessageFlow_512" bioc:stroke="#6b3c00" color:border-color="#6b3c00">
+        <di:waypoint x="470" y="290" />
+        <di:waypoint x="1580" y="290" />
+        <di:waypoint x="1580" y="350" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1356" y="263" width="189" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MessageFlow_514" bpmnElement="MessageFlow_514" bioc:stroke="#6b3c00" color:border-color="#6b3c00">
+        <di:waypoint x="1900" y="230" />
+        <di:waypoint x="1900" y="370" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1782" y="306" width="163" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MessageFlow_513" bpmnElement="MessageFlow_513" bioc:stroke="#6b3c00" color:border-color="#6b3c00">
+        <di:waypoint x="1800" y="230" />
+        <di:waypoint x="1800" y="280" />
+        <di:waypoint x="1610" y="280" />
+        <di:waypoint x="1610" y="350" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1617" y="253" width="177" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MessageFlow_517" bpmnElement="MessageFlow_517" bioc:stroke="#205022" color:border-color="#205022">
+        <di:waypoint x="1480" y="775" />
+        <di:waypoint x="2080" y="775" />
+        <di:waypoint x="2080" y="540" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1700" y="791" width="180" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MessageFlow_516" bpmnElement="MessageFlow_516" bioc:stroke="#205022" color:border-color="#205022">
+        <di:waypoint x="1180" y="650" />
+        <di:waypoint x="840" y="650" />
+        <di:waypoint x="840" y="570" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="840" y="633" width="220" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MessageFlow_515" bpmnElement="MessageFlow_515" bioc:stroke="#5b176d" color:border-color="#5b176d">
+        <di:waypoint x="720" y="570" />
+        <di:waypoint x="720" y="770" />
+        <di:waypoint x="1180" y="770" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="838" y="754" width="220" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,385 @@
+package com.platform.uop.integrations.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import tools.jackson.databind.json.JsonMapper;
+import com.platform.uop.AbstractPostgresIntegrationTest;
+import com.platform.uop.IntegrationTest;
+import com.platform.uop.admin.dto.ChangeRoleRequest;
+import com.platform.uop.admin.dto.LockUserRequest;
+import com.platform.uop.admin.dto.UnlockUserRequest;
+import com.platform.uop.auth.dto.LoginRequest;
+import com.platform.uop.users.dto.DeactivateAccountRequest;
+import com.platform.uop.users.entity.User;
+import com.platform.uop.users.enums.UserRole;
+import com.platform.uop.users.enums.UserStatus;
+import com.platform.uop.users.repository.UserRepository;
+
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MvcResult;
+
+@IntegrationTest
+@AutoConfigureMockMvc
+class AdminControllerIT extends AbstractPostgresIntegrationTest {
+
+  @Autowired
+  private MockMvc mockMvc;
+
+  @Autowired
+  private JsonMapper objectMapper;
+
+  @Autowired
+  private UserRepository userRepository;
+
+  @Autowired
+  private PasswordEncoder passwordEncoder;
+
+  private UUID adminId;
+  private UUID userId;
+  private UUID anotherUserId;
+  private MockHttpSession adminSession;
+  private MockHttpSession userSession;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    userRepository.deleteAll();
+    adminSession = new MockHttpSession();
+    userSession = new MockHttpSession();
+
+    User admin = User.builder()
+        .id(UUID.randomUUID())
+        .email("admin@example.com")
+        .passwordHash(passwordEncoder.encode("adminpass"))
+        .role(UserRole.ADMIN)
+        .status(UserStatus.ACTIVE)
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
+    adminId = userRepository.save(admin).getId();
+
+    User user = User.builder()
+        .id(UUID.randomUUID())
+        .email("user@example.com")
+        .passwordHash(passwordEncoder.encode("userpass"))
+        .role(UserRole.USER)
+        .status(UserStatus.ACTIVE)
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
+    userId = userRepository.save(user).getId();
+
+    User anotherUser = User.builder()
+        .id(UUID.randomUUID())
+        .email("another@example.com")
+        .passwordHash(passwordEncoder.encode("anotherpass"))
+        .role(UserRole.USER)
+        .status(UserStatus.ACTIVE)
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
+    anotherUserId = userRepository.save(anotherUser).getId();
+
+    login("admin@example.com", "adminpass", adminSession);
+    login("user@example.com", "userpass", userSession);
+  }
+
+  private void login(String email, String password, MockHttpSession session) throws Exception {
+    LoginRequest request = new LoginRequest(email, password);
+
+    mockMvc.perform(post("/api/auth/login")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request))
+            .session(session))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void shouldGetUserAsAdmin() throws Exception {
+    mockMvc.perform(get("/api/admin/users/{id}", userId)
+            .session(adminSession))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(userId.toString()))
+        .andExpect(jsonPath("$.email").value("user@example.com"))
+        .andExpect(jsonPath("$.role").value("USER"))
+        .andExpect(jsonPath("$.status").value("ACTIVE"))
+        .andExpect(jsonPath("$.createdAt").exists())
+        .andExpect(jsonPath("$.updatedAt").exists());
+  }
+
+  @Test
+  void shouldRejectGetUserAsRegularUser() throws Exception {
+    mockMvc.perform(get("/api/admin/users/{id}", userId)
+            .session(userSession))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void shouldRejectGetUserWithoutAuthentication() throws Exception {
+    mockMvc.perform(get("/api/admin/users/{id}", userId))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void shouldGetAllUsersWithPagination() throws Exception {
+    mockMvc.perform(get("/api/admin/users")
+            .session(adminSession)
+            .param("page", "0")
+            .param("size", "10"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isArray())
+        .andExpect(jsonPath("$.content.length()").value(3))
+        .andExpect(jsonPath("$.totalElements").value(3))
+        .andExpect(jsonPath("$.totalPages").value(1))
+        .andExpect(jsonPath("$.number").value(0))
+        .andExpect(jsonPath("$.size").value(10))
+        .andExpect(jsonPath("$.first").value(true))
+        .andExpect(jsonPath("$.last").value(true));
+  }
+
+  @Test
+  void shouldLockUserSuccessfully() throws Exception {
+    LockUserRequest request = new LockUserRequest();
+
+    mockMvc.perform(patch("/api/admin/users/{id}/lock", userId)
+            .session(adminSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(userId.toString()))
+        .andExpect(jsonPath("$.status").value("LOCKED"));
+
+    mockMvc.perform(get("/api/admin/users/{id}", userId)
+            .session(adminSession))
+        .andExpect(jsonPath("$.status").value("LOCKED"));
+  }
+
+  @Test
+  void shouldRejectLockAlreadyLockedUser() throws Exception {
+    User lockedUser = User.builder()
+        .id(UUID.randomUUID())
+        .email("locked@example.com")
+        .passwordHash(passwordEncoder.encode("password"))
+        .role(UserRole.USER)
+        .status(UserStatus.LOCKED)
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
+    UUID lockedUserId = userRepository.save(lockedUser).getId();
+
+    LockUserRequest request = new LockUserRequest();
+
+    mockMvc.perform(patch("/api/admin/users/{id}/lock", lockedUserId)
+            .session(adminSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value("User with id " + lockedUserId + " is already locked"));
+  }
+
+  @Test
+  void shouldRejectLockAdminUser() throws Exception {
+    LockUserRequest request = new LockUserRequest();
+
+    mockMvc.perform(patch("/api/admin/users/{id}/lock", adminId)
+            .session(adminSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message").value("Cannot modify admin user"));
+  }
+
+  @Test
+  void shouldUnlockUserSuccessfully() throws Exception {
+    User lockedUser = User.builder()
+        .id(UUID.randomUUID())
+        .email("tounlock@example.com")
+        .passwordHash(passwordEncoder.encode("password"))
+        .role(UserRole.USER)
+        .status(UserStatus.LOCKED)
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
+    UUID lockedUserId = userRepository.save(lockedUser).getId();
+
+    UnlockUserRequest request = new UnlockUserRequest();
+
+    mockMvc.perform(patch("/api/admin/users/{id}/unlock", lockedUserId)
+            .session(adminSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(lockedUserId.toString()))
+        .andExpect(jsonPath("$.status").value("ACTIVE"));
+  }
+
+  @Test
+  void shouldRejectUnlockNonLockedUser() throws Exception {
+    UnlockUserRequest request = new UnlockUserRequest();
+
+    mockMvc.perform(patch("/api/admin/users/{id}/unlock", userId)
+            .session(adminSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value("User with id " + userId + " is not locked"));
+  }
+
+  @Test
+  void shouldRejectUnlockAdminUser() throws Exception {
+    User lockedAdmin = User.builder()
+        .id(UUID.randomUUID())
+        .email("lockedadmin@example.com")
+        .passwordHash(passwordEncoder.encode("password"))
+        .role(UserRole.ADMIN)
+        .status(UserStatus.LOCKED)
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
+    UUID lockedAdminId = userRepository.save(lockedAdmin).getId();
+
+    UnlockUserRequest request = new UnlockUserRequest();
+
+    mockMvc.perform(patch("/api/admin/users/{id}/unlock", lockedAdminId)
+            .session(adminSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message").value("Cannot modify admin user"));
+  }
+
+  @Test
+  void shouldChangeRoleSuccessfully() throws Exception {
+    ChangeRoleRequest request = new ChangeRoleRequest(UserRole.ADMIN);
+
+    mockMvc.perform(patch("/api/admin/users/{id}/role", userId)
+            .session(adminSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(userId.toString()))
+        .andExpect(jsonPath("$.role").value("ADMIN"));
+  }
+
+  @Test
+  void shouldRejectChangeRoleForAdmin() throws Exception {
+    ChangeRoleRequest request = new ChangeRoleRequest(UserRole.USER);
+
+    mockMvc.perform(patch("/api/admin/users/{id}/role", adminId)
+            .session(adminSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message").value("Cannot modify admin user"));
+  }
+
+  @Test
+  void shouldDeactivateUserSuccessfully() throws Exception {
+    DeactivateAccountRequest request = new DeactivateAccountRequest();
+
+    mockMvc.perform(delete("/api/admin/users/{id}", userId)
+            .session(adminSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isNoContent());
+
+    mockMvc.perform(get("/api/admin/users/{id}", userId)
+            .session(adminSession))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("INACTIVE"))
+        .andExpect(jsonPath("$.email").value("deleted_" + userId + "@deleted.local"));
+  }
+
+  @Test
+  void shouldRejectDeactivateAlreadyInactiveUser() throws Exception {
+    User inactiveUser = User.builder()
+        .id(UUID.randomUUID())
+        .email("inactive@example.com")
+        .passwordHash(passwordEncoder.encode("password"))
+        .role(UserRole.USER)
+        .status(UserStatus.INACTIVE)
+        .createdAt(Instant.now())
+        .updatedAt(Instant.now())
+        .build();
+    UUID inactiveUserId = userRepository.save(inactiveUser).getId();
+
+    DeactivateAccountRequest request = new DeactivateAccountRequest();
+
+    mockMvc.perform(delete("/api/admin/users/{id}", inactiveUserId)
+            .session(adminSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value("User with id " + inactiveUserId + " is already deactivated"));
+  }
+
+  @Test
+  void shouldRejectDeactivateAdminUser() throws Exception {
+    DeactivateAccountRequest request = new DeactivateAccountRequest();
+
+    mockMvc.perform(delete("/api/admin/users/{id}", adminId)
+            .session(adminSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(request)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.message").value("Cannot modify admin user"));
+  }
+
+  @Test
+  void shouldRejectAdminOperationsAsRegularUser() throws Exception {
+    LockUserRequest lockRequest = new LockUserRequest();
+    UnlockUserRequest unlockRequest = new UnlockUserRequest();
+    ChangeRoleRequest roleRequest = new ChangeRoleRequest(UserRole.ADMIN);
+    DeactivateAccountRequest deactRequest = new DeactivateAccountRequest();
+
+    mockMvc.perform(patch("/api/admin/users/{id}/lock", anotherUserId)
+            .session(userSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(lockRequest)))
+        .andExpect(status().isForbidden());
+
+    mockMvc.perform(patch("/api/admin/users/{id}/unlock", anotherUserId)
+            .session(userSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(unlockRequest)))
+        .andExpect(status().isForbidden());
+
+    mockMvc.perform(patch("/api/admin/users/{id}/role", anotherUserId)
+            .session(userSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(roleRequest)))
+        .andExpect(status().isForbidden());
+
+    mockMvc.perform(delete("/api/admin/users/{id}", anotherUserId)
+            .session(userSession)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(objectMapper.writeValueAsString(deactRequest)))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void shouldReturnNotFoundForNonExistentUser() throws Exception {
+    UUID nonExistentId = UUID.randomUUID();
+
+    mockMvc.perform(get("/api/admin/users/{id}", nonExistentId)
+            .session(adminSession))
+        .andExpect(status().isNotFound());
+  }
+}
