@@ -1,0 +1,439 @@
+{
+  "actors": [
+    {
+      "id": "a-researcher",
+      "text": "Researcher",
+      "type": "istar.Role",
+      "x": 38,
+      "y": 28,
+      "customProperties": {
+        "Description": "Member of the research team who submits experiments and monitors their execution."
+      },
+      "nodes": [
+        {
+          "id": "rg1",
+          "text": "Submit an experiment just via git push",
+          "type": "istar.Goal",
+          "x": 466,
+          "y": 237,
+          "customProperties": {
+            "Description": "G1"
+          }
+        },
+        {
+          "id": "rg3",
+          "text": "Know the experiment execution status",
+          "type": "istar.Goal",
+          "x": 149,
+          "y": 243,
+          "customProperties": {
+            "Description": "G3"
+          }
+        },
+        {
+          "id": "rsg1",
+          "text": "Execute experiments without manual infrastructure selection or interaction with shorter waiting time",
+          "type": "istar.Quality",
+          "x": 423,
+          "y": 71,
+          "customProperties": {
+            "Description": "SG1"
+          }
+        },
+        {
+          "id": "rsg2",
+          "text": "Receive understandable execution feedback",
+          "type": "istar.Quality",
+          "x": 185,
+          "y": 83,
+          "customProperties": {
+            "Description": "SG2"
+          }
+        },
+        {
+          "id": "rt2",
+          "text": "Automatic scheduling workflow",
+          "type": "istar.Task",
+          "x": 507,
+          "y": 400,
+          "customProperties": {
+            "Description": "T2"
+          }
+        },
+        {
+          "id": "rt3",
+          "text": "Visible experiment status on GitHub Actions page",
+          "type": "istar.Task",
+          "x": 150,
+          "y": 398,
+          "customProperties": {
+            "Description": "T3"
+          }
+        },
+        {
+          "id": "ab0cb858-7224-4f5b-81a0-9a7779eb6ea5",
+          "text": "Machines Telemetry",
+          "type": "istar.Resource",
+          "x": 652,
+          "y": 556,
+          "customProperties": {
+            "Description": ""
+          }
+        },
+        {
+          "id": "94319ad2-7847-4dcd-a28a-617527b0c273",
+          "text": "GitHub Runners and Jobs statuses",
+          "type": "istar.Resource",
+          "x": 345,
+          "y": 540,
+          "customProperties": {
+            "Description": ""
+          }
+        },
+        {
+          "id": "829bb1e2-8d2b-415c-98a4-977e6342cd45",
+          "text": "GitHub Workflow Configuration Files",
+          "type": "istar.Resource",
+          "x": 74,
+          "y": 567,
+          "customProperties": {
+            "Description": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "a-admin",
+      "text": " Administrator",
+      "type": "istar.Role",
+      "x": 837,
+      "y": 40,
+      "customProperties": {
+        "Description": "The single person responsible for research infrastructure and platform operations."
+      },
+      "nodes": [
+        {
+          "id": "ag1",
+          "text": "Maintain infrastructure availability",
+          "type": "istar.Goal",
+          "x": 1554,
+          "y": 129,
+          "customProperties": {
+            "Description": "G1"
+          }
+        },
+        {
+          "id": "ag2",
+          "text": "Prevent resource overload",
+          "type": "istar.Goal",
+          "x": 1010,
+          "y": 64,
+          "customProperties": {
+            "Description": "G2"
+          }
+        },
+        {
+          "id": "ag3",
+          "text": "Maintain control over execution",
+          "type": "istar.Goal",
+          "x": 1224,
+          "y": 169,
+          "customProperties": {
+            "Description": "G3"
+          }
+        },
+        {
+          "id": "ag4",
+          "text": "Diagnose failures",
+          "type": "istar.Goal",
+          "x": 931,
+          "y": 354,
+          "customProperties": {
+            "Description": "G4"
+          }
+        },
+        {
+          "id": "ag5",
+          "text": "Recover normal operation",
+          "type": "istar.Goal",
+          "x": 914,
+          "y": 516,
+          "customProperties": {
+            "Description": "G5"
+          }
+        },
+        {
+          "id": "asg1",
+          "text": "Infrastructure Observability",
+          "type": "istar.Quality",
+          "x": 1566,
+          "y": 51,
+          "customProperties": {
+            "Description": "SG1"
+          }
+        },
+        {
+          "id": "asg3",
+          "text": "Preserve scheduling correctness",
+          "type": "istar.Quality",
+          "x": 1219,
+          "y": 68,
+          "customProperties": {
+            "Description": "SG3"
+          }
+        },
+        {
+          "id": "at1",
+          "text": "Inspect UOP telemetry",
+          "type": "istar.Task",
+          "x": 1583,
+          "y": 243,
+          "customProperties": {
+            "Description": "T1"
+          }
+        },
+        {
+          "id": "at3",
+          "text": "Inspect queue and reservations",
+          "type": "istar.Task",
+          "x": 1181,
+          "y": 276,
+          "customProperties": {
+            "Description": "T3"
+          }
+        },
+        {
+          "id": "at4",
+          "text": "Inspect workflow execution state",
+          "type": "istar.Task",
+          "x": 1537,
+          "y": 370,
+          "customProperties": {
+            "Description": "T4"
+          }
+        },
+        {
+          "id": "at6",
+          "text": "Perform recovery and reconciliation",
+          "type": "istar.Task",
+          "x": 1532,
+          "y": 555,
+          "customProperties": {
+            "Description": "T6"
+          }
+        },
+        {
+          "id": "ar1",
+          "text": "UOP telemetry",
+          "type": "istar.Resource",
+          "x": 1781,
+          "y": 169,
+          "customProperties": {
+            "Description": "R1"
+          }
+        },
+        {
+          "id": "ar3",
+          "text": "Queue information",
+          "type": "istar.Resource",
+          "x": 1443,
+          "y": 283,
+          "customProperties": {
+            "Description": "R3"
+          }
+        },
+        {
+          "id": "ar6",
+          "text": "Operational configuration",
+          "type": "istar.Resource",
+          "x": 1777,
+          "y": 550,
+          "customProperties": {
+            "Description": "R6"
+          }
+        }
+      ]
+    }
+  ],
+  "orphans": [],
+  "dependencies": [],
+  "links": [
+    {
+      "id": "9c831a17-fcc3-4229-b966-65006b248568",
+      "type": "istar.ContributionLink",
+      "source": "rt2",
+      "target": "rg1",
+      "label": "make"
+    },
+    {
+      "id": "c6960646-7fa9-4efb-8aca-b013d0455bf8",
+      "type": "istar.ContributionLink",
+      "source": "rt3",
+      "target": "rg3",
+      "label": "make"
+    },
+    {
+      "id": "5667cfca-8489-4087-b527-17b9b549b02f",
+      "type": "istar.QualificationLink",
+      "source": "rsg1",
+      "target": "rg1"
+    },
+    {
+      "id": "0f20eb11-7a4a-4d07-ba53-758e9ee153f8",
+      "type": "istar.QualificationLink",
+      "source": "rsg2",
+      "target": "rg3"
+    },
+    {
+      "id": "66f14f98-1e5f-4c1a-b41e-9bd735653a0d",
+      "type": "istar.ContributionLink",
+      "source": "at1",
+      "target": "ag1",
+      "label": "make"
+    },
+    {
+      "id": "2705fd05-3666-41a7-be91-5d2a243bbd33",
+      "type": "istar.ContributionLink",
+      "source": "at3",
+      "target": "ag2",
+      "label": "make"
+    },
+    {
+      "id": "aa347166-9639-4850-b3e6-acbd00361258",
+      "type": "istar.ContributionLink",
+      "source": "at3",
+      "target": "ag3",
+      "label": "make"
+    },
+    {
+      "id": "ac972b96-e7a4-4060-bc70-5b9dc94f3f54",
+      "type": "istar.ContributionLink",
+      "source": "at4",
+      "target": "ag4",
+      "label": "make"
+    },
+    {
+      "id": "8e63be30-c1a3-429d-949b-ea47298e8685",
+      "type": "istar.ContributionLink",
+      "source": "at6",
+      "target": "ag5",
+      "label": "make"
+    },
+    {
+      "id": "9c811bda-ecc2-4e0a-9d8f-0ac95011f18f",
+      "type": "istar.QualificationLink",
+      "source": "asg1",
+      "target": "ag1"
+    },
+    {
+      "id": "49cf2d7e-7654-4b8d-ac44-cd01c5543367",
+      "type": "istar.QualificationLink",
+      "source": "asg3",
+      "target": "ag3"
+    },
+    {
+      "id": "1b8eeba1-36cf-4631-baa1-94e2f09e1366",
+      "type": "istar.ContributionLink",
+      "source": "at1",
+      "target": "ar1",
+      "label": "make"
+    },
+    {
+      "id": "b2f587f6-ae4a-4f8c-b0a6-f8ccaaf7d059",
+      "type": "istar.ContributionLink",
+      "source": "at3",
+      "target": "ar3",
+      "label": "make"
+    },
+    {
+      "id": "11bd6580-3b35-4993-9c84-f4d3c780f32e",
+      "type": "istar.ContributionLink",
+      "source": "at6",
+      "target": "ar6",
+      "label": "make"
+    },
+    {
+      "id": "1fed2cfd-2b1b-4d7e-9d51-bad4cb291247",
+      "type": "istar.NeededByLink",
+      "source": "ab0cb858-7224-4f5b-81a0-9a7779eb6ea5",
+      "target": "rt2"
+    },
+    {
+      "id": "f65ec5c4-f7b5-4b1f-8fc3-a09e52dbd1d6",
+      "type": "istar.NeededByLink",
+      "source": "94319ad2-7847-4dcd-a28a-617527b0c273",
+      "target": "rt2"
+    },
+    {
+      "id": "19e26a64-9b66-4443-a09f-79b93da4beae",
+      "type": "istar.NeededByLink",
+      "source": "829bb1e2-8d2b-415c-98a4-977e6342cd45",
+      "target": "rt3"
+    }
+  ],
+  "display": {
+    "rg1": {
+      "width": 188.01171875,
+      "height": 79.70703125
+    },
+    "rg3": {
+      "width": 145.01171875,
+      "height": 77.70703125
+    },
+    "rsg1": {
+      "width": 275.0940246582031,
+      "height": 133.72087860107422
+    },
+    "rsg2": {
+      "width": 149.32626342773438,
+      "height": 114.24752044677734
+    },
+    "rt2": {
+      "width": 114.28125,
+      "height": 59.23579406738281
+    },
+    "rt3": {
+      "width": 130.28125,
+      "height": 64.24148559570312
+    },
+    "ab0cb858-7224-4f5b-81a0-9a7779eb6ea5": {
+      "width": 138.28125,
+      "height": 33.241485595703125
+    },
+    "94319ad2-7847-4dcd-a28a-617527b0c273": {
+      "width": 186.01171875,
+      "height": 54.70703125
+    },
+    "829bb1e2-8d2b-415c-98a4-977e6342cd45": {
+      "width": 252.28125,
+      "height": 47.65057373046875
+    },
+    "ag1": {
+      "width": 132.01171875,
+      "height": 58.70703125
+    },
+    "ag4": {
+      "width": 190,
+      "height": 55
+    },
+    "at3": {
+      "width": 200,
+      "height": 60
+    },
+    "at6": {
+      "width": 200,
+      "height": 60
+    }
+  },
+  "tool": "pistar.2.1.0",
+  "istar": "2.0",
+  "saveDate": "Fri, 04 Dec 2026 21:30:12 GMT",
+  "diagram": {
+    "width": 2600,
+    "height": 1000,
+    "name": "ISTAR-A Combined Motivation",
+    "customProperties": {
+      "Description": "Motivation of the Researcher and the Infrastructure Administrator, each with its own goals and a reduced set of links."
+    }
+  }
+}
